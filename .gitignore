@@ -80,3 +80,6 @@ desktop.ini
 /assets/
 # /tests/
 /build/
+
+# Logo build logs are local only; logo sources and final PNG remain tracked.
+/logo/logs/

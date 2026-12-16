@@ -5,7 +5,7 @@
 ## 项目身份与边界
 
 - 产品：xyocr — 从图像/PDF 识别用地坐标 X/Y，复核后导出 CSV，经用户确认后用 AutoCAD 生成闭合红线 DWG/DXF。
-- 当前版本：1.0.1；display_name：xyocr绘制用地红线。
+- 当前版本：1.0.2；display_name：xyocr绘制用地红线。
 - 仓库根顶层目录：docs、logs、assets、tests、scripts、build；顶层文件：AGENTS.md、README.md、LICENSE、NOTICE、.gitignore、THIRD_PARTY_INVENTORY.csv；另有 third_party_notices/。
 - 只有 docs 和 scripts 可以手改（.gitignore 属 Git 配置）；logs、assets、tests、build 都由脚本生成。AGENTS.md 和 README.md 禁止由 AI 编辑。
 - 运行阶段：installRoot 默认 = SkillDir；运行目录有 logs/、venv/、models/、objects/、config.json，其中 venv/models 可用 `-VenvDir` / `-ModelDir` 放到仓库外。OCR proxy 位于 scripts/proxy.py，由 ocr_call.py 同进程加载，无 HTTP 服务、无守护进程。
@@ -33,6 +33,8 @@
 - 矩阵缺口已补认知：原 table 维度只造了《坐标转换成果表》，没有《实测成果表》版式，也没有覆盖同文档多来源。「mixed sources」测试仍待补。
 
 ## 构建与安装
+
+- 运行依赖由 scripts/pyproject.toml + uv.lock + .python-version（3.12.16）锁定；安装器用 uv sync --locked --no-install-project 安装，不能用临时包版本。
 
 - `scripts/build_skill.py` 生成 flat zip：根层直接 SKILL.md；发行阶段根为 README/LICENSE/NOTICE/INVENTORY/third_party_notices/SKILL/DEPLOYMENT/scripts；zip ≤ 3 MiB。当前 32 个文件、约 156 KiB。
 - `scripts/first_run.py`：首次运行的宿主探测（cpuThreads/ocrRecBatchSize/ocrDetLimitSideLen、hostProfile）、accoreconsole 候选探测（多版本必须让用户选）、preflight（AutoCAD 选项预检与 LISP 加载测试）。

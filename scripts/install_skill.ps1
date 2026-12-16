@@ -4,7 +4,7 @@ param(
     [string]$ModelDir = '',
     [string]$VenvDir = '',
     [string]$SkillDir = '',
-    [string]$PythonVersion = '3.12',
+    [string]$PythonVersion = '',
     [string]$UvExe = '',
     [string]$UvPythonDir = '',
     [switch]$RecreateVenv,
@@ -16,6 +16,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $scriptDir = $PSScriptRoot
 $sourceRoot = Split-Path -Parent $scriptDir
+$pythonPinFile = Join-Path $scriptDir '.python-version'
+if ([string]::IsNullOrWhiteSpace($PythonVersion)) {
+    if (Test-Path -LiteralPath $pythonPinFile) { $PythonVersion = (Get-Content -LiteralPath $pythonPinFile -Raw).Trim() }
+    if ([string]::IsNullOrWhiteSpace($PythonVersion)) { $PythonVersion = '3.12' }
+}
 function Resolve-Abs([string]$p) {
     if ([string]::IsNullOrWhiteSpace($p)) { return '' }
     $p = $p.Trim().Trim('"')
@@ -94,10 +99,19 @@ if (-not $SkipDependencies) {
     }
     if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
     Write-Host ('[xyocr] venv Python: ' + (& $venvPython --version 2>$null))
-    Write-Host '[xyocr] installing paddlepaddle==3.2.0 (CPU index) ...'
-    & $uv pip install --python $venvPython --index-url 'https://www.paddlepaddle.org.cn/packages/stable/cpu/' 'paddlepaddle==3.2.0'; if ($LASTEXITCODE -ne 0) { throw 'paddlepaddle install failed' }
-    Write-Host '[xyocr] installing paddleocr / paddlex[ocr] / utilities ...'
-    & $uv pip install --python $venvPython 'paddleocr==3.8.0' 'paddlex[ocr]==3.8.0' pymupdf pillow; if ($LASTEXITCODE -ne 0) { throw 'OCR dependency install failed' }
+    $lockProject = Join-Path $scriptDir 'pyproject.toml'
+    $lockFile = Join-Path $scriptDir 'uv.lock'
+    if (-not (Test-Path -LiteralPath $lockProject)) { throw ('uv lock project missing: ' + $lockProject) }
+    if (-not (Test-Path -LiteralPath $lockFile)) { throw ('uv lock file missing: ' + $lockFile) }
+    $previousProjectEnv = $env:UV_PROJECT_ENVIRONMENT
+    try {
+        $env:UV_PROJECT_ENVIRONMENT = $venvDir
+        Write-Host '[xyocr] installing Python environment from scripts\uv.lock (locked) ...'
+        & $uv sync --project $scriptDir --locked --no-install-project
+        if ($LASTEXITCODE -ne 0) { throw 'uv sync --locked failed' }
+    } finally {
+        if ([string]::IsNullOrEmpty($previousProjectEnv)) { Remove-Item Env:UV_PROJECT_ENVIRONMENT -ErrorAction SilentlyContinue } else { $env:UV_PROJECT_ENVIRONMENT = $previousProjectEnv }
+    }
 }
 if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
 & $venvPython -c "import paddle, paddleocr, fitz; print('xyocr deps OK', paddle.__version__, paddleocr.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
@@ -143,7 +157,7 @@ $config = [ordered]@{
         schemaVersion = 1
         installMode = $installMode
         installedAt = (Get-Date).ToString('o')
-        installVersion = '1.0.1'
+        installVersion = '1.0.2'
         hostProbeDone = $false
         hostProbeAt = $null
         accoreConsoleProbeDone = $false
@@ -171,7 +185,7 @@ if (Test-Path -LiteralPath $firstRunScript) {
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
 Write-Host '[xyocr] v1.2: same-file SHA-256 cache; --parcel / --page selective OCR; --force to recompute.'
-Write-Host '[xyocr] v1.0.1: image OCR, canonical source/CSV/DWG/DXF artifacts, review confirm-token gate.'
+Write-Host '[xyocr] v1.0.2: image OCR, canonical source/CSV/DWG/DXF artifacts, review confirm-token gate.'
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'

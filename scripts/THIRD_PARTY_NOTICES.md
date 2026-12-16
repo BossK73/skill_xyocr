@@ -1,7 +1,7 @@
 # xyocr third-party licenses and NOTICE draft
 
 审计日期：2026-12-16  
-审计范围：运行区依赖快照（Python 3.12.16、venv 中 107 个 Python 发行包、2 个 PP-OCRv5 模型目录及其 6 个文件，xyocr 自己的脚本/资产）。
+审计范围：运行区依赖快照（Python 3.12.16、venv 中 107 个 Python 发行包、2 个 PP-OCRv5 模型目录及其 6 个文件，xyocr 自己的脚本/资产）+ logo 用 Barlow-Bold.ttf 字体。
 
 这是工程上的依赖与许可证清点，不是法律意见。发布/商业分发前的最终合规判断应由你或律师确认。
 
@@ -76,6 +76,14 @@ obligations for distributing PyMuPDF itself.
 Autodesk AutoCAD and accoreconsole are NOT distributed by this project; they are
 external system dependencies under the user's own Autodesk license.
 
+Bundled logo asset:
+xyocr-avatar-512.png was rendered from the text "X,Y" using Barlow-Bold.ttf
+(Barlow Bold, version 1.408). Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow), by Jeremy Tribby / Tribby Type; licensed
+under the SIL Open Font License, Version 1.1. The font file itself is not
+included in the skill zip. The full license text is retained in the source
+repository at logo/fonts/OFL.txt.
+
 xyocr is provided "AS IS", without warranty of any kind, express or implied,
 including but not limited to the warranties of merchantability, fitness for a
 particular purpose, and non-infringement.
@@ -124,7 +132,7 @@ the applicable license terms prevail over this disclaimer.
 | psutil | 7.2.2 | Giampaolo Rodola | https://github.com/giampaolo/psutil | BSD-3-Clause | 否（有 LICENSE） |
 | openpyxl | 3.1.5 | openpyxl AUTHORS | https://foss.heptapod.net/openpyxl/openpyxl | MIT | 否（有 LICENCE.rst） |
 
-以下不在 venv 中：**uv 0.13.9** — Astral Software Inc.，https://github.com/astral-sh/uv ，MIT OR Apache-2.0（安装阶段使用）；**AutoCAD 2024 的 accoreconsole** — 商业软件，不随项目分发；**BatchPolyLine.lsp** — 修改自上游 AutoPolyLineLisp（Apache-2.0），Original source https://github.com/BossK73/AutoPolyLineLisp，Copyright 2025-2026 李靖康；见 NOTICE 与 LICENSE。
+以下不在 venv 中：**uv 0.13.9** — Astral Software Inc.，https://github.com/astral-sh/uv ，MIT OR Apache-2.0（安装阶段使用）；**AutoCAD 2024 的 accoreconsole** — 商业软件，不随项目分发；**BatchPolyLine.lsp** — 修改自上游 AutoPolyLineLisp（Apache-2.0），Original source https://github.com/BossK73/AutoPolyLineLisp，Copyright 2025-2026 李靖康；**Barlow-Bold.ttf** — Barlow Bold 1.408，Copyright 2017 The Barlow Project Authors，Jeremy Tribby / Tribby Type，SIL Open Font License 1.1，https://github.com/jpt/barlow（仅用于生成发行包顶层 xyocr-avatar-512.png，字体本身不随包；OFL 原文见 logo/fonts/OFL.txt）；见 NOTICE 与 LICENSE。
 
 ## 3. 许可证注意事项（必须看）
 

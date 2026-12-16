@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """Build the WorkBuddy xyocr skill release from the build-stage repository.
 
-Build stage (AGENTS.md): docs/, assets/, scripts/, README.md, LICENSE, NOTICE,
+Build stage (AGENTS.md): docs/, assets/, scripts/, logo/, README.md, LICENSE, NOTICE,
 THIRD_PARTY_INVENTORY.csv, third_party_notices/.
 Release stage (AGENTS.md): README.md, LICENSE, NOTICE, THIRD_PARTY_INVENTORY.csv,
-third_party_notices/, SKILL.md, DEPLOYMENT.md, scripts/.
+third_party_notices/, SKILL.md, DEPLOYMENT.md, scripts/, xyocr-avatar-512.png.
 Runtime support files live under scripts/ inside the release.
 
 Outputs (generated): build/xyocr/ (stage), build/xyocr-skill-<version>.zip,
@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / 'scripts'
 DOCS = ROOT / 'docs'
 ASSETS = ROOT / 'assets'
+LOGO = ROOT / 'logo'
 BUILD = ROOT / 'build'
 LOGS = ROOT / 'logs'
 STAGE_NAME = 'xyocr'
@@ -38,17 +39,19 @@ LOG_PATH = LOGS / 'build_skill.log'
 REQUIRED_FRONTMATTER = ('name', 'display_name', 'display_name_en', 'description',
                          'description_zh', 'description_en', 'version', 'author')
 RELEASE_ROOT_FILES = ('README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_INVENTORY.csv',
-                      'SKILL.md', 'DEPLOYMENT.md')
+                      'SKILL.md', 'DEPLOYMENT.md', 'xyocr-avatar-512.png')
 RELEASE_TOP_LEVEL = set(RELEASE_ROOT_FILES) | {'third_party_notices', 'scripts'}
 REQUIRED_RELEASE_ENTRIES = (
+    'xyocr-avatar-512.png',
     'scripts/install_skill.ps1', 'scripts/first_run.py', 'scripts/draw_dwg.py',
     'scripts/BatchPolyLine.lsp', 'scripts/empty_r2010.dwg',
     'scripts/proxy.py',
+    'scripts/pyproject.toml', 'scripts/uv.lock', 'scripts/.python-version',
 )
 SKILL_SCRIPT_FILES = (
     'apply_corrections.py', 'artifact_store.py', 'draw_dwg.py', 'export_coords.py',
     'ocr_call.py', 'parcel_select.py', 'review_result.py', 'review_state.py',
-    'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'proxy.py', 'BatchPolyLine.lsp',
+    'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'proxy.py', 'BatchPolyLine.lsp', 'pyproject.toml', 'uv.lock', '.python-version',
     'config.example.json', 'requirements.lock.txt', 'THIRD_PARTY_NOTICES.md',
 )
 
@@ -105,6 +108,7 @@ def assemble() -> list[str]:
         _copy(SCRIPTS / name, STAGE / 'scripts' / name)
     # The ACAD template lives in build-stage assets/ and ships inside scripts/.
     _copy(ASSETS / 'empty_r2010.dwg', STAGE / 'scripts' / 'empty_r2010.dwg')
+    _copy(LOGO / 'xyocr-avatar-512.png', STAGE / 'xyocr-avatar-512.png')
     (STAGE / 'scripts' / 'VERSION').write_text(fm['version'] + '\n', encoding='utf-8', newline='\n')
     files = sorted(p.relative_to(STAGE).as_posix() for p in STAGE.rglob('*') if p.is_file())
     if not files: raise RuntimeError('empty staging directory')
@@ -144,6 +148,7 @@ def verify_zip(zip_path: Path):
         for entry in REQUIRED_RELEASE_ENTRIES:
             if entry not in names: raise RuntimeError('zip missing required release entry: ' + entry)
         if any('__pycache__' in n or n.endswith('.pyc') for n in names): raise RuntimeError('zip contains cache files')
+        if any(n.startswith('logo/') for n in names): raise RuntimeError('zip must not include the logo source folder; only xyocr-avatar-512.png is allowed')
         if 'THIRD_PARTY_INVENTORY.csv' not in names: raise RuntimeError('zip missing THIRD_PARTY_INVENTORY.csv')
         if z.getinfo('THIRD_PARTY_INVENTORY.csv').file_size <= 0: raise RuntimeError('zip THIRD_PARTY_INVENTORY.csv is empty')
         if zip_path.stat().st_size > MAX_PACKAGE_BYTES: raise RuntimeError('skill zip exceeds 3 MiB limit: %d bytes' % zip_path.stat().st_size)
@@ -177,7 +182,7 @@ def main(argv=None):
                     'size': size, 'builtAt': now.astimezone().isoformat(timespec='seconds'),
                     'package_root': '', 'skill_entry': 'SKILL.md',
                     'upload_layout': 'flat zip: SKILL.md at zip root, no wrapper directory',
-                    'release_layout': 'README.md, LICENSE, NOTICE, THIRD_PARTY_INVENTORY.csv, third_party_notices/, SKILL.md, DEPLOYMENT.md, scripts/',
+                    'release_layout': 'README.md, LICENSE, NOTICE, THIRD_PARTY_INVENTORY.csv, third_party_notices/, SKILL.md, DEPLOYMENT.md, scripts/, xyocr-avatar-512.png',
                     'size_limit_bytes': MAX_PACKAGE_BYTES, 'within_size_limit': size <= MAX_PACKAGE_BYTES,
                     'frontmatter_fields': list(REQUIRED_FRONTMATTER), 'file_count': len(files),
                     'files': names, 'entrypoint': 'scripts/install_skill.ps1'}

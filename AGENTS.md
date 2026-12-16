@@ -1,8 +1,8 @@
 # AGENTS.md
 
-skill-xyocr（简称 xyocr）从 PDF 或截图中提取用地坐标，导出坐标 .csv 文件，绘制用地红线 .dwg 及 .dxf 文件的 Windows WorkBuddy Skill。
+skill-xyocr（简称 `xyocr`）从 PDF 或截图中提取用地坐标，导出坐标 `.csv` 文件，绘制用地红线 `.dwg` 及 `.dxf` 文件的 Windows WorkBuddy Skill。
 
-输入的 图像通过 OCR 识别，输入的 PDF 被渲染成图像后通过 OCR 识别。
+输入的 图像通过本地 OCR 识别，输入的 PDF 被渲染成图像后通过本地 OCR 识别。
 
 ## 一、文件生命周期
 
@@ -37,27 +37,37 @@ skill-xyocr（简称 xyocr）从 PDF 或截图中提取用地坐标，导出坐�
 /scripts/<用于绘制图形的脚本>    绘图脚本，会被构建至发行包内；
 /scripts/<用于构建发行包的脚本>    仅用于构建阶段，不被构建至发行包内；
 /scripts/<用于安装发行包的脚本>    安装脚本，会被构建至发行包内；
+/scripts/<pyproject.toml><uv.lock><.python-version>    在构建阶段维护的 UV Python 虚拟环境解释器和依赖锁定文件；
+/logo/    存放项目 logo 的生成脚本、字体、许可文本和产物；
 /build/    存放构建好的发行包。
 ```
 
-除了 logs 和不必要的文件以外，以上的其他文件均会被同步至 Github 等仓库。
+**禁止** 同步日志文件到仓库。
 
-构建阶段仅修改文档和脚本，其他内容均由文档指导，由脚本生成或处理。
+构建阶段 **仅修改文档和脚本**，其他内容均由文档指导，由脚本生成或处理。
+
+构建阶段还维护 Python 运行依赖的 uv 锁定文件，均在 `/scripts/` 文件夹下：
+- `pyproject.toml` 声明运行时依赖；
+- `.python-version` 固定解释器版本（3.12.16）；
+- `uv.lock` 固定全部直接/间接依赖的版本、来源与校验哈希；
+- 依赖或 Python 版本变更时必须用 uv 重新生成 `uv.lock`（`uv lock`）并一起提交。
 
 ### 2. 发行阶段
 
 该阶段在构建得到发行包之后，用户实际安装前。
 
-被构建的发行包必须满足 WorkBuddy 开放平台对 SKILL 的打包要求（https://open.workbuddy.cn/docs/skill）：
-- 技能是一个目录，根目录必须有 SKILL.md；
-- SKILL.md 使用 YAML frontmatter + Markdown 正文；
-- 必需 frontmatter 字段：name、display_name、display_name_en、description、description_zh、description_en、version、author；可选 allowed-tools、examples_zh/en 等；
-- Skill 的资源目录和许可证资料均在技能目录内并由 SKILL.md 引用；
-- 压缩包是 flat zip：根层直接是 SKILL.md；
-- 发行包总大小必须 ≤ 3 MiB（3145728 字节）；
-- version 必须为 x.y.z。
+被构建的发行包必须满足 WorkBuddy 开放平台对 SKILL 的打包要求（`https://open.workbuddy.cn/docs/skill`）：
+- 技能是一个目录，根目录必须有 `SKILL.md`；
+- SKILL.md 使用 `YAML frontmatter` + `Markdown` 正文；
+- 必需 frontmatter 字段：`name`、`display_name`、`display_name_en`、`description`、`description_zh`、`description_en`、`version`、`author`；
+- 可选 frontmatter 字段：`allowed-tools`、`examples_zh/en` 等；
+- Skill 的资源目录和许可证资料均在技能目录内并由 `SKILL.md` 引用；
+- 压缩包是 **flat zip**：根层直接是 SKILL.md；
+- 发行包总大小必须 ≤ **3 MiB**（3145728 字节）；
+- version 必须为 **x.y.z**；
+- 嵌套目录不得超过 **2** 层。
 
-发行包在被构建之前，遵循以下文件结构：
+发行包遵循以下文件结构：
 ```
 /README.md    给用户的简介；
 /LICENSE    Apache 2.0 协议；
@@ -66,16 +76,22 @@ skill-xyocr（简称 xyocr）从 PDF 或截图中提取用地坐标，导出坐�
 /third_party_notices/    第三方声明；
 /SKILL.md    技能文件本体；
 /DEPLOYMENT.md    描述安装本技能具体步骤和首次运行前优化过程的文档；
-/scripts/    包含初始化安装所需的基础脚本及绘图脚本；
+/xyocr-avatar-512.png    项目 logo；
+/scripts/    包含初始化安装所需的各项基础脚本；
+/scripts/<pyproject.toml><uv.lock><.python-version>    用于锁定 UV Python 虚拟环境解释器和依赖的文件。
 ```
 
-以上文件均会在运行阶段被安装到WorkBuddy 技能的默认存放位置。
+以上文件均会在运行阶段被安装到 WorkBuddy 技能的默认存放位置。
+
+安装器必须按 `uv.lock` 锁定安装（`uv sync --locked`），不得临时安装未锁定的包。
+
+发行包只从 `/logo/` 取 `xyocr-avatar-512.png` 并放在 zip 顶层；`/logo/` 中的脚本、字体、OFL 文本、中间图像和日志不进入发行包。
 
 ### 3. 运行阶段
 
 用户将发行包安装至实机，开始使用的阶段。
 
-首次运行，Agent 根据被 SKILL.md 引用的部署文档，利用安装脚本向用户指定位置或存放 WorkBuddy 技能的默认位置展开安装。
+首次运行，Agent 根据被 `SKILL.md` 引用的部署文档，利用安装脚本向用户指定位置或存放 WorkBuddy 技能的默认位置展开安装。
 
 初次安装时，应完成以下准备工作：
 - 建立运行阶段的文件结构；
@@ -84,10 +100,10 @@ skill-xyocr（简称 xyocr）从 PDF 或截图中提取用地坐标，导出坐�
 - 下载 OCR 模型；
 - 探测本机硬件配置，正确配置 OCR 引擎的运行参数；
 - 探测本机 WorkBuddy 技能的默认安装位置；
-- 探测本机 accoreconsle.exe 的所有版本和所在位置，存在多个版本时，请用户指定要使用的版本，将结论应用于配置参数；
-- 探测 accoreconsle.exe 有无阻碍后续绘图的系统参数，予以更正；
+- 探测本机 `accoreconsle.exe` 的所有版本和所在位置，存在多个版本时，请用户指定要使用的版本，将结论应用于配置参数；
+- 探测 `accoreconsle.exe` 有无阻碍后续绘图的系统参数，予以更正；
 
-除发行阶段的文件结构外，运行阶段还需要以下文件结构：
+除发行阶段已存在的文件结构外，运行阶段还需要以下文件结构：
 ```
 /logs/    储存运行阶段的日志；
 /venv/    由 UV 配置的 Python 虚拟环境；
@@ -96,37 +112,37 @@ skill-xyocr（简称 xyocr）从 PDF 或截图中提取用地坐标，导出坐�
 /config.json    运行阶段的配置文件和状态缓存。
 ```
 
-其中，venv 和 models 这两个文件夹比较大，可安装到用户指定的位置，以节省磁盘空间。其他文件及文件夹仍然随发行包安装在存放 WorkBuddy 技能的默认位置。
+其中，`/venv/` 和 `/models/` 这两个文件夹比较大，可安装到用户指定的位置，以节省磁盘空间。其他文件及文件夹仍然随发行包安装在存放 WorkBuddy 技能的默认位置。
 
 运行阶段遵循以下工作流程：
 1. （仅在首次运行）初始化；
 2. 获取用户输入的图像或 PDF，查找缓存；
 3. （仅针对 PDF）渲染为图像；
-4. 模型 OCR 识别图像；
+4. 本地模型 OCR 识别图像；
 5. 将识别结果返回到 Skill 用户层：
   - 粗看一遍有没有类似标题、表头或者用地红线图这样的东西，正常识别可识别的内容，遇到异常再探测，比如某页看起阿来像坐标但是确识别不出来，或者是把数字识别成了字母，通过这样的分层渐进架构，来优化速度和准确率；
   -  由用户层处理多文件、识别异常（将数字识别为字符、印章遮挡等）、同一用地坐标跨页、同一用地相邻或首尾坐标去重、单文件内存在多块用地等情况，为文件、用地、坐标建立缓存索引；
 6. 用户确认或调整识别结果；
-7. 确认后生成 .dwg 、.dxf 、.csv；
-8. 记录 log，成功时只记录简要信息，遇到严重失败才详细记录，禁止 WorkBuddy 写额外的 Markdown 日志；
-9. 将 AutoCAD 的 FILEDIA 参数恢复为 1，以便用户正常使用。
+7. 确认后生成 `.dwg`、`.dxf`、`.csv`；
+8. 记录 log，成功时只记录简要信息，遇到严重失败才详细记录，**禁止** WorkBuddy 写额外的 Markdown 日志；
+9. 将 AutoCAD 的 `FILEDIA` 参数恢复为 1，以便用户正常使用。
 
 ## 二、全生命周期代码约束
 
-- .ps1 脚本仅使用兼容 Windows PowerShell 5.1 的语法，并且强制使用 Windows PowerShell 5.1 执行；
-- 各脚本内的路径均按相对路径或外置参数编写；
+- .ps1 脚本仅使用兼容 `Windows PowerShell 5.1` 的语法，并且 **强制** 使用 Windows PowerShell 5.1 执行；
+- 各脚本内的路径均按 **相对路径或外置参数** 编写；
 - 脚本内的注释必须是纯英文；
-- Python、PowerShell、Autolisp 代码及其运行环境必须使用 ANSI，以避免意外的错误；
+- Python、PowerShell、Autolisp 代码及其运行环境必须使用 `ANSI`，以避免意外的错误；
 - AutoLisp 脚本内禁止出现非 ANSI 字符，即使是作者名字也不行，以避免执行时因编码导致出错；
 - 如果脚本所在路径出现了非 ANSI 字符，拷贝一份到纯 ASNI 临时路径之后再执行；
-- BatchPolyLine.lsp 内与 https://github.com/BossK73/AutoPolyLineLisp 不同的每一行，都应该按照 Apache 2.0 协议的规定注明改动内容、原因及日期；
+- `BatchPolyLine.lsp` 内与 `https://github.com/BossK73/AutoPolyLineLisp` 不同的每一行，都应该按照 Apache 2.0 协议的规定注明改动内容、原因及日期；
 - 中文等 Unicode 字符以外置参数的形式储存；
-- 绘图时静默调用 accoreconsole.exe，不得干扰用户的前台工作；
-- SKILL.md 等 Markdown 文档必须尽可能简短，直击要害，每个 Markdown 总量控制在 200 行以内，如果追加的内容超过了这个限制，应摒弃无关、无用及废弃的信息，并将关键点落实到代码里。
+- 绘图时静默调用 `accoreconsole.exe`，不得干扰用户的前台工作；
+- `SKILL.md` 等 Markdown 文档必须尽可能简短，直击要害，每个 Markdown 总量控制在 **200** 行以内，如果追加的内容超过了这个限制，应摒弃无关、无用及废弃的信息，并将关键点落实到代码里。
 
 ## 三、绘图标准
 
-- 用地红线所在的图层，图层颜色索引为 1，图层名称名为 arch-site；
-- 绘制的用地红线使用 ACAD_ISO05W100 线型，即 ISO long-dash-double-dot；
+- 用地红线所在的图层，图层颜色索引为 1，图层名称名为 `arch-site`；
+- 绘制的用地红线使用 `ACAD_ISO05W100` 线型，即 `ISO long-dash-double-dot`；
 - 绘制的用地红线必须闭合；
-- 宗地坐标的 (X,Y) 互相置换后，得到 AutoCAD 绘制时各点的 (X,Y)。
+- 宗地坐标的 `(X,Y)` 互相置换后，得到 AutoCAD 绘制时各点的 `(X,Y)`。

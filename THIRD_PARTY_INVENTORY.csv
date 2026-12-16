@@ -106,3 +106,4 @@ ujson,6.1.0,Jonas Tarnstrom,https://github.com/ultrajson/ultrajson,BSD-3-Clause 
 urllib3,2.8.1,Andrey Petrov <andrey.petrov@shazow.net>,https://github.com/urllib3/urllib3,MIT,no,,1,LICENSE.txt,urllib3-2.8.1.dist-info,no,no
 wcwidth,0.9.6,Jeff Quast <contact@jeffquast.com>,https://github.com/jquast/wcwidth,MIT,no,,1,LICENSE,wcwidth-0.9.6.dist-info,no,no
 yarl,1.25.1,Andrew Svetlov,https://github.com/aio-libs/yarl,Apache-2.0,yes,NOTICE,2,LICENSE; NOTICE,yarl-1.25.1.dist-info,no,no
+Barlow-Bold.ttf,1.408,Jeremy Tribby / The Barlow Project Authors,https://github.com/jpt/barlow,OFL-1.1,no,,1,OFL.txt,logo/fonts,no,no

@@ -5,7 +5,7 @@ display_name_en: xyocr Land Parcel Coordinate OCR
 description: 从图像或 PDF 识别用地坐标 X/Y，汇总导出，并在用户确认后绘制闭合红线 DWG；适用于宗地图、坐标成果表等。
 description_zh: 从图像或 PDF 识别用地坐标 X/Y，支持宗地筛选、跨页合并、复核更正、坐标导出和确认后绘制闭合红线。
 description_en: Recognize land-parcel X/Y coordinates from images or PDFs, review and correct the results, export coordinate files, and draw closed redline DWG/DXF after user confirmation.
-version: 1.0.1
+version: 1.0.2
 author: 李靖康
 allowed-tools: Bash, Read
 examples_zh:
@@ -20,7 +20,7 @@ examples_en:
 
 # xyocr — 按需用地坐标 OCR 与成果输出
 
-**版本**：1.0.1（2026-12-17）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
+**版本**：1.0.2（2026-12-17）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
 
 
 
@@ -54,7 +54,7 @@ examples_en:
 ## 工作流与数据流总览
 
 - 当前默认：`ocrDpi=200`；PDF 的所有选中页先渲染为 PNG，再逐张走与截图相同的 PP-OCRv5 图像 OCR（`PP-OCRv5_mobile_det` + `PP-OCRv5_mobile_rec`，检测 `limit=max/960`，识别 batch 16，`cpuThreads=8`，MKL-DNN CPU）。原生文本/矢量/结构/表格路由已移除，只保留这两个 mobile 模型。
-- `ocr_call.py` 在同一 Python 进程直接加载 runtime：没有 HTTP 回环服务、监听端口或常驻守护进程。安装器用独立 uv 托管 Python 3.12（`uv python install 3.12` → `uv venv --python 3.12` → `uv pip install`），不需要预装 Python；详见 `DEPLOYMENT.md`。
+- `ocr_call.py` 在同一 Python 进程直接加载 runtime：没有 HTTP 回环服务、监听端口或常驻守护进程。安装器用独立 uv 按 `scripts\.python-version` 安装 Python 3.12.16，并用 `scripts\uv.lock`（`uv sync --locked`）创建锁定 venv，不需要预装 Python；详见 `DEPLOYMENT.md`。
 - `swapXY=true` 默认：表 X（北）→ CAD Y，表 Y（东）→ CAD X；JSON `points.x/y` 仍保留原表列值。
 - 实测（8 核 CPU、200DPI、冷启动到落盘）：`sample-a.pdf` 3页约 15.9 秒，`sample-b.pdf` 7页约 27.0 秒；同文件 `--parcel` 缓存命中约 0.2 秒。不同 CPU 需实测。
 
@@ -189,7 +189,7 @@ draw_dwg.py --confirm-token → 工作区/<base>.dwg + <base>.dxf → 可选 --d
 
 ## 安装包布局
 
-- 发行包根目录：SKILL.md（本文件）、DEPLOYMENT.md、README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、third_party_notices/、scripts/。
-- scripts/：识别/复核/导出/绘图脚本、输入枚举 list_inputs.py、install_skill.ps1、first_run.py、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md、BatchPolyLine.lsp、empty_r2010.dwg、proxy.py。
+- 发行包根目录：SKILL.md（本文件）、DEPLOYMENT.md、README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png、third_party_notices/、scripts/。
+- scripts/：识别/复核/导出/绘图脚本、输入枚举 list_inputs.py、install_skill.ps1、first_run.py、pyproject.toml、uv.lock、.python-version、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md、BatchPolyLine.lsp、empty_r2010.dwg、proxy.py。
 - scripts/empty_r2010.dwg 是空白 R2010 模板（AC1024）；scripts/BatchPolyLine.lsp 是红线绘制的 AutoLISP 适配副本；scripts/proxy.py 由 ocr_call.py 同进程加载。
 - 安装后的技能目录还包含运行阶段文件：logs/、venv/、models/、objects/、config.json，venv 和 models 可另指位置。installRoot 默认为技能目录本身。

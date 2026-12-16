@@ -38,6 +38,7 @@ THIRD_PARTY_INVENTORY.csv remain subject to their own licenses.
 THIRD_PARTY_INVENTORY.csv is provided with this NOTICE and must accompany the
 distribution. It is a snapshot, dated 2026-12-16, of all Python distributions
 after installation (versions, authors, source URLs, licenses and NOTICE flags).
+It also contains one non-Python entry for Barlow-Bold.ttf (SIL OFL 1.1).
 
 The following upstream NOTICE texts are retained in third_party_notices/. 
 1. onnxruntime 1.32.0 — third_party_notices/onnxruntime-1.32.0.ThirdPartyNotices.txt
@@ -66,6 +67,14 @@ obligations for distributing PyMuPDF itself.
 
 Autodesk AutoCAD and accoreconsole are NOT distributed by this project; they are
 external system dependencies under the user's own Autodesk license.
+
+Bundled logo asset:
+xyocr-avatar-512.png was rendered from the text "X,Y" using Barlow-Bold.ttf
+(Barlow Bold, version 1.408). Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow), by Jeremy Tribby / Tribby Type; licensed
+under the SIL Open Font License, Version 1.1. The font file itself is not
+included in the skill zip. The full license text is retained in the source
+repository at logo/fonts/OFL.txt.
 
 xyocr is provided "AS IS", without warranty of any kind, express or implied,
 including but not limited to the warranties of merchantability, fitness for a

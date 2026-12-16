@@ -38,7 +38,7 @@ ocr_call.py 精简输出 → 向用户展示并明确确认 → draw_dwg.py --co
 ## 运行要求
 
 - Windows 10/11 x64，PowerShell 5.1（亦兼容 PowerShell 7）。普通用户即可。
-- **无需预装 Python 或 pip**。安装器使用 `uv`：`uv python install 3.12` → `uv venv --python 3.12` → `uv pip install`。
+- **无需预装 Python 或 pip**。安装器使用 `uv`，按 `scripts\.python-version`（3.12.16）安装解释器、创建 venv，并用 `uv sync --project scripts --locked --no-install-project` 按 `scripts\uv.lock` 安装全部依赖。
 - 若本机没有 `uv`，`install_skill.ps1` 会调用官方独立脚本 `https://astral.sh/uv/install.ps1`；也可预装 uv 并传 `-UvExe 'C:\...\uv.exe'`。uv 托管 Python 默认 `%APPDATA%\uv\python`，可用 `-UvPythonDir D:\AI\uv-python` 改位置。
 - 首次安装和首次 OCR 需联网（uv/Python、PyPI、Paddle CPU 源、模型源）；之后可离线。预留约 3 GB 给 venv+模型。
 - 可选：本机有带 `accoreconsole.exe` 的 AutoCAD 2024。只做 OCR/CSV/XLSX 不需要 AutoCAD；出 DWG 才需要。无需 ODA/LibreDWG/ezdxf。
@@ -61,7 +61,7 @@ SKILL.md 开头的「首次安装 / 首次运行」是入口；本节给出完�
 发行包是符合 WorkBuddy 开放平台规范的 flat zip，总大小 ≤ 3 MiB，**压缩包根层直接是 `SKILL.md`**（不再有外层 `xyocr\` 目录）。
 
 ```powershell
-$zip = 'D:\Downloads\xyocr-skill-1.0.1.zip'
+$zip = 'D:\Downloads\xyocr-skill-1.0.2.zip'
 $kit = 'D:\Downloads\xyocr-skill'
 Expand-Archive -LiteralPath $zip -DestinationPath $kit -Force
 Test-Path "$kit\SKILL.md"                    # 必须为 True
@@ -88,9 +88,9 @@ $installRoot = $skill   # 用户未指定时用这个 default
 - `-SkillDir` 默认 `%USERPROFILE%\.workbuddy\skills\xyocr`；
 - `-InstallRoot` 可省略，默认 `<SkillDir>`；
 - `-VenvDir` 可省略，默认 `<InstallRoot>\venv`；`-ModelDir` 可省略，默认 `<InstallRoot>\models\paddlex`；
-- 其它可选：`-PythonVersion 3.12`、`-UvExe <uv.exe>`、`-UvPythonDir <dir>`、`-RecreateVenv`、`-SkipDependencies`、`-SkipCopy`、`-AccoreConsoleExe <path>`。
+- 其它可选：`-PythonVersion`（默认读取 `scripts\.python-version`=3.12.16）、`-UvExe <uv.exe>`、`-UvPythonDir <dir>`、`-RecreateVenv`、`-SkipDependencies`、`-SkipCopy`、`-AccoreConsoleExe <path>`。
 
-安装器创建运行阶段目录（`logs`、`objects`、`venv`、`models`）→ 把技能包复制到 SkillDir → 写 `config.json` → 写入 `firstRunState` 缓存标志 → 自动运行 `first_run.py probe --config <config.json>`。看到 `[xyocr] INSTALL_OK` 后继续核对 probe 的 JSON。
+安装器创建运行阶段目录（`logs`、`objects`、`venv`、`models`）→ 按 `scripts\.python-version` 安装 uv 管理的 Python 3.12.16 → 创建 venv 并用 `scripts\uv.lock` 执行 `uv sync --locked --no-install-project`（`scripts\pyproject.toml` 声明依赖）→ 把技能包复制到 SkillDir → 写 `config.json` → 写入 `firstRunState` 缓存标志 → 自动运行 `first_run.py probe --config <config.json>`。看到 `[xyocr] INSTALL_OK` 后继续核对 probe 的 JSON。
 
 技能目录中保留发行包全部内容；运行阶段新增 `logs\`、`venv\`、`models\`、`objects\`、`config.json`。`objects\` 就是 config 的 `outputDir`（只含 sources 与结果索引 JSON；CSV/DWG/DXF 默认到 WorkBuddy 会话工作区）；`venv` 和 `models` 可用参数改到用户指定位置。OCR runtime 源码 `scripts\proxy.py` 同进程加载，不再复制 app/。
 
