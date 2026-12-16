@@ -172,9 +172,7 @@ def main(argv=None):
                 detect_accoreconsole(cfg, save=True)
             except Exception:
                 pass
-            runtime_path = Path(__file__).resolve().parent / 'runtime' / 'app' / 'proxy.py'
-            if not runtime_path.is_file():
-                runtime_path = Path(cfg['installRoot']) / 'app' / 'proxy.py'
+            runtime_path = Path(__file__).resolve().parent / 'proxy.py'
             if not runtime_path.is_file(): return fail('xyocr runtime proxy not found: ' + str(runtime_path), '请运行 install_skill.ps1 确认安装完整。')
             spec = importlib.util.spec_from_file_location('xyocr_runtime_proxy', str(runtime_path))
             runtime = importlib.util.module_from_spec(spec); spec.loader.exec_module(runtime)

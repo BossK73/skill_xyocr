@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 os.environ['XYOCR_CONFIG'] = str(HERE / 'test-config.json')
-spec = importlib.util.spec_from_file_location('xyocr_proxy_measured_test', str(HERE / 'runtime' / 'app' / 'proxy.py'))
+spec = importlib.util.spec_from_file_location('xyocr_proxy_measured_test', str(HERE / 'proxy.py'))
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 

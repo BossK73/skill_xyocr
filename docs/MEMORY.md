@@ -5,10 +5,10 @@
 ## 项目身份与边界
 
 - 产品：xyocr — 从图像/PDF 识别用地坐标 X/Y，复核后导出 CSV，经用户确认后用 AutoCAD 生成闭合红线 DWG/DXF。
-- 当前版本：1.0.0；display_name：xyocr绘制用地红线。
+- 当前版本：1.0.1；display_name：xyocr绘制用地红线。
 - 仓库根顶层目录：docs、logs、assets、tests、scripts、build；顶层文件：AGENTS.md、README.md、LICENSE、NOTICE、.gitignore、THIRD_PARTY_INVENTORY.csv；另有 third_party_notices/。
 - 只有 docs 和 scripts 可以手改（.gitignore 属 Git 配置）；logs、assets、tests、build 都由脚本生成。AGENTS.md 和 README.md 禁止由 AI 编辑。
-- 运行阶段：installRoot 默认 = SkillDir；运行目录有 logs/、venv/、models/、objects/、config.json，其中 venv/models 可用 `-VenvDir` / `-ModelDir` 放到仓库外。OCR proxy 位于 scripts/runtime/app/proxy.py，由 ocr_call.py 同进程加载，无 HTTP 服务、无守护进程。
+- 运行阶段：installRoot 默认 = SkillDir；运行目录有 logs/、venv/、models/、objects/、config.json，其中 venv/models 可用 `-VenvDir` / `-ModelDir` 放到仓库外。OCR proxy 位于 scripts/proxy.py，由 ocr_call.py 同进程加载，无 HTTP 服务、无守护进程。
 
 ## 核心架构决定
 

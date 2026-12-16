@@ -1,5 +1,5 @@
-# .gitignore — xyocr repository (C:\Users\ljk\skill_xyocr)
-# Updated 2026-12-16 after the E:\WIP -> C:\Users\ljk\skill_xyocr migration.
+# .gitignore — xyocr repository
+# Updated 2026-12-16.
 
 # --- Runtime / installed copies that may be copied here by mistake -----------
 # Runtime stage (AGENTS.md): logs/ venv/ models/ objects/ config.json.

@@ -17,7 +17,7 @@ ocr_call.py 精简输出 → 向用户展示并明确确认 → draw_dwg.py --co
 工作区/<base>.dwg, <base>.dxf
 ```
 
-- `ocr_call.py` 直接加载技能目录 `scripts\runtime\app\proxy.py`（旧 `<InstallRoot>\app\proxy.py` 兼容），同一进程完成渲染/OCR/解析/保存。不会启动任何本地服务器。
+- `ocr_call.py` 直接加载技能目录 `scripts\proxy.py`，同一进程完成渲染/OCR/解析/保存。不会启动任何本地服务器。
 - 入口始终是图像 OCR：`_process_pdf` 用 pymupdf 将所选页渲染为 PNG；`_process_image` 将截图交给同一个 `_extract_ocr_path`。没有原生文本/矢量/PP-Structure 路由。
 - 缓存、`--page`、`--parcel`、`page_index`、`parcels[].pages/page_roles` 都保留。
 - 旧0点结果不会命中缓存；`load_cached_full` 会跳过 `points` 为空的结果。
@@ -61,7 +61,7 @@ SKILL.md 开头的「首次安装 / 首次运行」是入口；本节给出完�
 发行包是符合 WorkBuddy 开放平台规范的 flat zip，总大小 ≤ 3 MiB，**压缩包根层直接是 `SKILL.md`**（不再有外层 `xyocr\` 目录）。
 
 ```powershell
-$zip = 'D:\Downloads\xyocr-skill-1.0.0.zip'
+$zip = 'D:\Downloads\xyocr-skill-1.0.1.zip'
 $kit = 'D:\Downloads\xyocr-skill'
 Expand-Archive -LiteralPath $zip -DestinationPath $kit -Force
 Test-Path "$kit\SKILL.md"                    # 必须为 True
@@ -92,7 +92,7 @@ $installRoot = $skill   # 用户未指定时用这个 default
 
 安装器创建运行阶段目录（`logs`、`objects`、`venv`、`models`）→ 把技能包复制到 SkillDir → 写 `config.json` → 写入 `firstRunState` 缓存标志 → 自动运行 `first_run.py probe --config <config.json>`。看到 `[xyocr] INSTALL_OK` 后继续核对 probe 的 JSON。
 
-技能目录中保留发行包全部内容；运行阶段新增 `logs\`、`venv\`、`models\`、`objects\`、`config.json`。`objects\` 就是 config 的 `outputDir`（只含 sources 与结果索引 JSON；CSV/DWG/DXF 默认到 WorkBuddy 会话工作区）；`venv` 和 `models` 可用参数改到用户指定位置。OCR runtime 源码 `scripts\runtime\app\proxy.py` 同进程加载，不再复制 app/。
+技能目录中保留发行包全部内容；运行阶段新增 `logs\`、`venv\`、`models\`、`objects\`、`config.json`。`objects\` 就是 config 的 `outputDir`（只含 sources 与结果索引 JSON；CSV/DWG/DXF 默认到 WorkBuddy 会话工作区）；`venv` 和 `models` 可用参数改到用户指定位置。OCR runtime 源码 `scripts\proxy.py` 同进程加载，不再复制 app/。
 
 ### 3. 宿主性能探测（首次运行前）
 

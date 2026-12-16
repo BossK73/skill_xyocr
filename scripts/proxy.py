@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 
-_SKILL_ROOT = Path(__file__).resolve().parents[3]
+_SKILL_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_runtime_config():

@@ -11,7 +11,7 @@
 
 发行阶段（build/xyocr/ 与 zip 根一致，严格按 AGENTS.md）：
 README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、third_party_notices/、SKILL.md、DEPLOYMENT.md、scripts/。
-运行资源都在 scripts/ 下：runtime/app/proxy.py、BatchPolyLine.lsp、empty_r2010.dwg、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md。
+运行资源都在 scripts/ 下：proxy.py、BatchPolyLine.lsp、empty_r2010.dwg、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md。
 
 ## 命令
 
@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、third_party_notices/�
 - Skill 的资源目录和许可证资料均在技能目录内并由 SKILL.md 引用。本项目使用 scripts/（运行/绘图资源）、third_party_notices/ 与根级许可证资料。
 - 压缩包是 flat zip：根层直接是 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，**没有外层 xyocr/ 包裹目录**。
 - 发行包总大小必须 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验，超出则 BUILD_FAIL。
-- name 必须是 xyocr；version 必须为 x.y.z（当前 1.0.0）。
+- name 必须是 xyocr；version 必须为 x.y.z（当前 1.0.1）。
 
 ## 源 → 包映射
 
@@ -45,7 +45,7 @@ build_skill.py 只从以下来源收集：
 | THIRD_PARTY_INVENTORY.csv | 仓库根 |
 | third_party_notices\*.txt | 仓库根 third_party_notices\ |
 | scripts\*.py、scripts\install_skill.ps1、scripts\first_run.py | scripts\（白名单：识别/复核/导出/绘图/服务/安装/首次运行） |
-| scripts\runtime\app\__init__.py、proxy.py | scripts\runtime\app\ |
+| scripts\proxy.py | scripts\ |
 | scripts\BatchPolyLine.lsp | scripts\BatchPolyLine.lsp |
 | scripts\empty_r2010.dwg | assets\empty_r2010.dwg |
 | scripts\VERSION | docs\SKILL.md frontmatter.version |
@@ -58,8 +58,9 @@ build_skill.py 只从以下来源收集：
 - docs\SKILL.md 的 frontmatter 必须通过必需字段校验，否则 BUILD_FAIL
 - name == xyocr；version 符合 x.y.z
 - zip 根层必须有 SKILL.md，且不得出现 xyocr/ 包裹目录
+- zip 目录层级最多两级：根目录文件，或 `顶层目录/文件`；不得再有 `scripts/runtime/app/...` 这类三级嵌套
 - zip 顶层必须恰好是 AGENTS.md 发行阶段列出的 README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、third_party_notices/、SKILL.md、DEPLOYMENT.md、scripts/
-- zip 中必须有 scripts/install_skill.ps1、scripts/first_run.py、scripts/draw_dwg.py、scripts/BatchPolyLine.lsp、scripts/empty_r2010.dwg、scripts/runtime/app/proxy.py，不得含 __pycache__/.pyc
+- zip 中必须有 scripts/install_skill.ps1、scripts/first_run.py、scripts/draw_dwg.py、scripts/BatchPolyLine.lsp、scripts/empty_r2010.dwg、scripts/proxy.py，不得含 __pycache__/.pyc
 - zip 必须包含非空的 THIRD_PARTY_INVENTORY.csv，否则 BUILD_FAIL
 - 所有 zip 条目均为相对路径，无 ../ 或绝对路径；zip 文件大小 ≤ 3145728 字节
 - manifest 记 version、zip 名、size、sha256、builtAt、files[]、entrypoint、package_root（空=zip 根）、release_layout、upload_layout、size_limit_bytes、within_size_limit 等

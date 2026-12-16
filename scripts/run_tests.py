@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Run the xyocr image-OCR pipeline against the de-identified synthetic matrix.
 
-No network/service is used. The runtime proxy source at scripts/runtime/app/proxy.py is imported
+No network/service is used. The runtime proxy source at scripts/proxy.py is imported
 directly with the isolated test-config.json (results/logs are written to logs/tests).
 Use --metadata-only to validate only file hashes and the covering matrix.
 """
@@ -18,11 +18,11 @@ from itertools import product
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent                  # C:\Users\ljk\skill_xyocr
+ROOT = HERE.parent                  # repository root
 TEST_ROOT = ROOT / 'tests'
 CONFIG = HERE / 'test-config.json'
 MANIFEST = TEST_ROOT / 'manifest.json'
-RUNTIME = HERE / 'runtime' / 'app' / 'proxy.py'
+RUNTIME = HERE / 'proxy.py'
 RESULTS = ROOT / 'logs' / 'tests'
 
 

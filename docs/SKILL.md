@@ -5,7 +5,7 @@ display_name_en: xyocr Land Parcel Coordinate OCR
 description: 从图像或 PDF 识别用地坐标 X/Y，汇总导出，并在用户确认后绘制闭合红线 DWG；适用于宗地图、坐标成果表等。
 description_zh: 从图像或 PDF 识别用地坐标 X/Y，支持宗地筛选、跨页合并、复核更正、坐标导出和确认后绘制闭合红线。
 description_en: Recognize land-parcel X/Y coordinates from images or PDFs, review and correct the results, export coordinate files, and draw closed redline DWG/DXF after user confirmation.
-version: 1.0.0
+version: 1.0.1
 author: 李靖康
 allowed-tools: Bash, Read
 examples_zh:
@@ -20,7 +20,7 @@ examples_en:
 
 # xyocr — 按需用地坐标 OCR 与成果输出
 
-**版本**：1.0.0（2026-12-16）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
+**版本**：1.0.1（2026-12-17）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
 
 
 
@@ -190,6 +190,6 @@ draw_dwg.py --confirm-token → 工作区/<base>.dwg + <base>.dxf → 可选 --d
 ## 安装包布局
 
 - 发行包根目录：SKILL.md（本文件）、DEPLOYMENT.md、README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、third_party_notices/、scripts/。
-- scripts/：识别/复核/导出/绘图脚本、输入枚举 list_inputs.py、install_skill.ps1、first_run.py、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md、BatchPolyLine.lsp、empty_r2010.dwg、runtime/app/proxy.py。
-- scripts/empty_r2010.dwg 是空白 R2010 模板（AC1024）；scripts/BatchPolyLine.lsp 是红线绘制的 AutoLISP 适配副本；scripts/runtime/app/proxy.py 由 ocr_call.py 同进程加载。
+- scripts/：识别/复核/导出/绘图脚本、输入枚举 list_inputs.py、install_skill.ps1、first_run.py、config.example.json、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md、BatchPolyLine.lsp、empty_r2010.dwg、proxy.py。
+- scripts/empty_r2010.dwg 是空白 R2010 模板（AC1024）；scripts/BatchPolyLine.lsp 是红线绘制的 AutoLISP 适配副本；scripts/proxy.py 由 ocr_call.py 同进程加载。
 - 安装后的技能目录还包含运行阶段文件：logs/、venv/、models/、objects/、config.json，venv 和 models 可另指位置。installRoot 默认为技能目录本身。

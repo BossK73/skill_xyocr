@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """xyocr local config + AutoCAD locator (no HTTP service).
 
-OCR runs in-process in the caller (ocr_call.py -> runtime app.proxy). This module only
+OCR runs in-process in the caller (ocr_call.py -> scripts/proxy.py). This module only
 loads/validates config and auto-detects accoreconsole.exe. There is no HTTP listener,
 no daemon, no health check and no request timeout.
 """

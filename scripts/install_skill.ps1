@@ -101,9 +101,9 @@ if (-not $SkipDependencies) {
 }
 if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
 & $venvPython -c "import paddle, paddleocr, fitz; print('xyocr deps OK', paddle.__version__, paddleocr.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
-$runtimeApp = Join-Path $scriptDir 'runtime\app'
-if (-not (Test-Path -LiteralPath (Join-Path $runtimeApp 'proxy.py'))) { throw ('runtime app missing: ' + $runtimeApp) }
-Write-Host '[xyocr] runtime app present in skill scripts (imported in-process).'
+$runtimeProxy = Join-Path $scriptDir 'proxy.py'
+if (-not (Test-Path -LiteralPath $runtimeProxy)) { throw ('runtime proxy missing: ' + $runtimeProxy) }
+Write-Host '[xyocr] runtime proxy present in skill scripts (imported in-process).'
 
 $srcFull = [IO.Path]::GetFullPath($sourceRoot).TrimEnd('\')
 $dstFull = [IO.Path]::GetFullPath($SkillDir).TrimEnd('\')
@@ -113,6 +113,11 @@ if (-not $SkipCopy -and ($srcFull -ine $dstFull)) {
     Write-Host ('[xyocr] skill copied to ' + $SkillDir)
 } elseif ($srcFull -ieq $dstFull) { Write-Host '[xyocr] installer is running from the installed skill directory; copy skipped.' }
 if (-not (Test-Path -LiteralPath (Join-Path $SkillDir 'SKILL.md'))) { throw ('SKILL.md missing in target skill directory: ' + $SkillDir) }
+$legacyRuntime = Join-Path $SkillDir 'scripts\runtime'
+if ((Test-Path -LiteralPath (Join-Path $SkillDir 'scripts\proxy.py')) -and (Test-Path -LiteralPath $legacyRuntime)) {
+    Remove-Item -LiteralPath $legacyRuntime -Recurse -Force
+    Write-Host '[xyocr] removed legacy scripts\runtime nested directory.'
+}
 
 $config = [ordered]@{
     schemaVersion = 2
@@ -138,7 +143,7 @@ $config = [ordered]@{
         schemaVersion = 1
         installMode = $installMode
         installedAt = (Get-Date).ToString('o')
-        installVersion = '1.0.0'
+        installVersion = '1.0.1'
         hostProbeDone = $false
         hostProbeAt = $null
         accoreConsoleProbeDone = $false
@@ -166,7 +171,7 @@ if (Test-Path -LiteralPath $firstRunScript) {
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
 Write-Host '[xyocr] v1.2: same-file SHA-256 cache; --parcel / --page selective OCR; --force to recompute.'
-Write-Host '[xyocr] v1.0.0: image OCR, canonical source/CSV/DWG/DXF artifacts, review confirm-token gate.'
+Write-Host '[xyocr] v1.0.1: image OCR, canonical source/CSV/DWG/DXF artifacts, review confirm-token gate.'
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'

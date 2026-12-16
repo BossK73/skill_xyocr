@@ -43,12 +43,12 @@ RELEASE_TOP_LEVEL = set(RELEASE_ROOT_FILES) | {'third_party_notices', 'scripts'}
 REQUIRED_RELEASE_ENTRIES = (
     'scripts/install_skill.ps1', 'scripts/first_run.py', 'scripts/draw_dwg.py',
     'scripts/BatchPolyLine.lsp', 'scripts/empty_r2010.dwg',
-    'scripts/runtime/app/proxy.py', 'scripts/runtime/app/__init__.py',
+    'scripts/proxy.py',
 )
 SKILL_SCRIPT_FILES = (
     'apply_corrections.py', 'artifact_store.py', 'draw_dwg.py', 'export_coords.py',
     'ocr_call.py', 'parcel_select.py', 'review_result.py', 'review_state.py',
-    'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'BatchPolyLine.lsp',
+    'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'proxy.py', 'BatchPolyLine.lsp',
     'config.example.json', 'requirements.lock.txt', 'THIRD_PARTY_NOTICES.md',
 )
 
@@ -105,8 +105,6 @@ def assemble() -> list[str]:
         _copy(SCRIPTS / name, STAGE / 'scripts' / name)
     # The ACAD template lives in build-stage assets/ and ships inside scripts/.
     _copy(ASSETS / 'empty_r2010.dwg', STAGE / 'scripts' / 'empty_r2010.dwg')
-    for name in ('__init__.py', 'proxy.py'):
-        _copy(SCRIPTS / 'runtime' / 'app' / name, STAGE / 'scripts' / 'runtime' / 'app' / name)
     (STAGE / 'scripts' / 'VERSION').write_text(fm['version'] + '\n', encoding='utf-8', newline='\n')
     files = sorted(p.relative_to(STAGE).as_posix() for p in STAGE.rglob('*') if p.is_file())
     if not files: raise RuntimeError('empty staging directory')
@@ -137,6 +135,8 @@ def verify_zip(zip_path: Path):
         names = z.namelist()
         if 'SKILL.md' not in names: raise RuntimeError('zip missing SKILL.md at the zip top level')
         if any(n.startswith('xyocr/') for n in names): raise RuntimeError('zip must be flat: unexpected xyocr/ wrapper directory')
+        deep = [n for n in names if len(n.split('/')) > 2]
+        if deep: raise RuntimeError('zip path exceeds two directory levels: ' + ', '.join(deep[:5]))
         if any('..' in n.split('/') or n.startswith('/') for n in names): raise RuntimeError('unsafe zip path')
         top = {n.split('/')[0] for n in names}
         if top != RELEASE_TOP_LEVEL:

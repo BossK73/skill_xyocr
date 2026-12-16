@@ -43,7 +43,7 @@ $w  = '<repo>'
 & $py "$w\scripts\test_measured_table_parser.py"
 ```
 
-run_tests.py 使用 scripts\test-config.json（路径按本机环境填写；运行时/模型只读），outputDir/logDir 指向 `<repo>\logs\tests`。它直接加载 scripts\runtime\app\proxy.py（源码），不走 WorkBuddy 已安装副本。
+run_tests.py 使用 scripts\test-config.json（路径按本机环境填写；运行时/模型只读），outputDir/logDir 指向 `<repo>\logs\tests`。它直接加载 scripts\proxy.py（源码），不走 WorkBuddy 已安装副本。
 
 ## 覆盖矩阵（140 case）
 
