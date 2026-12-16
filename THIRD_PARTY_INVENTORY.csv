@@ -1,0 +1,108 @@
+name,version,author,source_url,license,notice,notice_files,license_files_count,license_files,dist_info_dir,principal_runtime_component,bundled_in_skill_zip
+aiohappyeyeballs,2.7.1,J. Nick Koston,https://github.com/aio-libs/aiohappyeyeballs,PSF-2.0,no,,1,LICENSE,aiohappyeyeballs-2.7.1.dist-info,no,no
+aiohttp,3.14.5,aio-libs contributors,https://github.com/aio-libs/aiohttp,Apache-2.0 AND MIT,no,,2,LICENSE; LICENSE.txt,aiohttp-3.14.5.dist-info,no,no
+aiosignal,1.4.0,aiohttp team <team@aiohttp.org>,https://github.com/aio-libs/aiosignal,Apache-2.0,no,,1,LICENSE,aiosignal-1.4.0.dist-info,no,no
+aistudio_sdk,0.3.9,Not declared (Baidu AI Studio SDK),https://pypi.org/project/aistudio-sdk/,Apache-2.0,no,,1,LICENSE,aistudio_sdk-0.3.9.dist-info,no,no
+annotated-doc,0.0.7,Sebastián Ramírez <tiangolo@gmail.com>,https://github.com/fastapi/annotated-doc,MIT,no,,1,LICENSE,annotated_doc-0.0.7.dist-info,no,no
+annotated-types,0.8.0,"Adrian Garcia Badaracco <1755071+adriangb@users.noreply.github.com>, Samuel Colvin <s@muelcolvin.com>, Zac Hatfield-Dodds <zac@zhd.dev>",https://github.com/annotated-types/annotated-types,MIT,no,,1,LICENSE,annotated_types-0.8.0.dist-info,no,no
+anyio,4.12.1,Alex Grönholm <alex.gronholm@nextday.fi>,https://github.com/agronholm/anyio,MIT,no,,1,LICENSE,anyio-4.12.1.dist-info,no,no
+attrs,26.1.0,Hynek Schlawack <hs@ox.cx>,https://github.com/python-attrs/attrs,MIT,no,,1,LICENSE,attrs-26.1.0.dist-info,no,no
+bce-python-sdk,0.9.84,Not declared (Baidu BCE SDK),https://github.com/baidubce/bce-sdk-python,Apache-2.0,no,,0,,bce_python_sdk-0.9.84.dist-info,no,no
+beautifulsoup4,4.15.0,Leonard Richardson <leonardr@segfault.org>,https://www.crummy.com/software/BeautifulSoup/bs4/,MIT,no,,2,AUTHORS; LICENSE,beautifulsoup4-4.15.0.dist-info,no,no
+cachetools,8.0.5,Thomas Kemmer <tkemmer@computer.org>,https://github.com/tkem/cachetools/,MIT,no,,1,LICENSE,cachetools-8.0.5.dist-info,no,no
+certifi,2026.1.4,Kenneth Reitz,https://github.com/certifi/python-certifi,MPL-2.0,no,,1,LICENSE,certifi-2026.1.4.dist-info,no,no
+cffi,2.1.1,"Armin Rigo, Maciej Fijalkowski",https://github.com/python-cffi/cffi,MIT-0,no,,1,LICENSE,cffi-2.1.1.dist-info,no,no
+chardet,7.7.0,Dan Blanchard <dan.blanchard@gmail.com>,https://github.com/chardet/chardet,0BSD,no,,1,LICENSE,chardet-7.7.0.dist-info,no,no
+charset-normalizer,3.5.3,"""Ahmed R. TAHRI"" <tahri.ahmed@proton.me>",https://github.com/jawah/charset_normalizer,MIT,no,,1,LICENSE,charset_normalizer-3.5.3.dist-info,no,no
+click,8.5.1,Pallets,https://github.com/pallets/click/,BSD-3-Clause,no,,1,LICENSE.txt,click-8.5.1.dist-info,no,no
+cloudpickle,3.1.3,The cloudpickle developer team <cloudpipe@googlegroups.com>,https://github.com/cloudpipe/cloudpickle,BSD-3-Clause,no,,1,LICENSE,cloudpickle-3.1.3.dist-info,no,no
+colorama,0.4.6,Jonathan Hartley <tartley@tartley.com>,https://github.com/tartley/colorama,BSD-3-Clause,no,,1,LICENSE.txt,colorama-0.4.6.dist-info,no,no
+colorlog,6.12.0,Sam Clements,https://github.com/borntyping/python-colorlog,MIT,no,,1,LICENSE,colorlog-6.12.0.dist-info,no,no
+crc32c,2.9.post0,Rodrigo Tobar <rtobar@icrar.org>,https://github.com/ICRAR/crc32c,LGPL-2.1-or-later,no,,4,AUTHORS.google-crc32c; LICENSE; LICENSE.google-crc32c; LICENSE.slice-by-8,crc32c-2.9.post0.dist-info,no,no
+cryptography,51.0.1,The Python Cryptographic Authority and individual contributors <cryptography-dev@python.org>,https://github.com/pyca/cryptography/,Apache-2.0 OR BSD-3-Clause,no,,3,LICENSE; LICENSE.APACHE; LICENSE.BSD,cryptography-51.0.1.dist-info,no,no
+cssselect,1.6.0,Ian Bicking <ianb@colorstudy.com>,https://github.com/scrapy/cssselect,BSD-3-Clause,no,,2,AUTHORS; LICENSE,cssselect-1.6.0.dist-info,no,no
+cssutils,2.15.0,Christof Hoeke <c@cthedot.de>,https://github.com/jaraco/cssutils,LGPL-3.0-or-later,no,,1,LICENSE,cssutils-2.15.0.dist-info,no,no
+einops,0.8.2,Alex Rogozhnikov,https://github.com/arogozhnikov/einops,MIT,no,,1,LICENSE,einops-0.8.2.dist-info,no,no
+encutils,1.0.0,"""Jason R. Coombs"" <jaraco@jaraco.com>",https://github.com/coherent-oss/encutils,LGPL-3.0-or-later,no,,1,LICENSE,encutils-1.0.0.dist-info,no,no
+et_xmlfile,2.0.0,See AUTHORS.txt,https://foss.heptapod.net/openpyxl/et_xmlfile,MIT,no,,2,LICENCE.python; LICENCE.rst,et_xmlfile-2.0.0.dist-info,no,no
+filelock,4.6.1,tox-dev contributors,https://github.com/tox-dev/filelock,MIT,no,,1,LICENSE,filelock-4.6.1.dist-info,no,no
+flatbuffers,26.12.11,Derek Bailey,https://github.com/google/flatbuffers,Apache-2.0,no,,1,LICENSE,flatbuffers-26.12.11.dist-info,no,no
+frozenlist,1.8.0,aiohttp team <team@aiohttp.org>,https://github.com/aio-libs/frozenlist,Apache-2.0,no,,1,LICENSE,frozenlist-1.8.0.dist-info,no,no
+fsspec,2026.9.0,fsspec developers,https://github.com/fsspec/filesystem_spec,BSD-3-Clause,no,,1,LICENSE,fsspec-2026.9.0.dist-info,no,no
+ftfy,6.3.1,Robyn Speer <rspeer@arborelia.net>,https://github.com/rspeer/python-ftfy,Apache-2.0,no,,1,LICENSE.txt,ftfy-6.3.1.dist-info,no,no
+future,1.0.0,Ed Schofield,https://github.com/PythonCharmers/python-future,MIT,no,,1,LICENSE.txt,future-1.0.0.dist-info,no,no
+h11,0.16.0,Nathaniel J. Smith,https://github.com/python-hyper/h11,MIT,no,,1,LICENSE.txt,h11-0.16.0.dist-info,no,no
+hf-xet,1.8.2,"Hugging Face, Inc.",https://github.com/huggingface/xet-core.git,Apache-2.0,no,,1,LICENSE,hf_xet-1.8.2.dist-info,no,no
+httpcore,1.0.9,Tom Christie <tom@tomchristie.com>,https://github.com/encode/httpcore,BSD-3-Clause,no,,1,LICENSE.md,httpcore-1.0.9.dist-info,no,no
+httpcore2,2.18.1,Tom Christie <tom@tomchristie.com>,https://github.com/pydantic/httpx2/blob/main/src/httpcore2,BSD-3-Clause,no,,1,LICENSE.md,httpcore2-2.18.1.dist-info,no,no
+httpx,0.28.1,Tom Christie <tom@tomchristie.com>,https://github.com/encode/httpx,BSD-3-Clause,no,,1,LICENSE.md,httpx-0.28.1.dist-info,no,no
+httpx2,2.18.1,Tom Christie <tom@tomchristie.com>,https://github.com/pydantic/httpx2,BSD-3-Clause,no,,1,LICENSE.md,httpx2-2.18.1.dist-info,no,no
+huggingface_hub,2.7.0,"Hugging Face, Inc.",https://github.com/huggingface/huggingface_hub,Apache-2.0,no,,1,LICENSE,huggingface_hub-2.7.0.dist-info,no,no
+idna,3.22,Kim Davies <kim+pypi@gumleaf.org>,https://github.com/kjd/idna,BSD-3-Clause,no,,1,LICENSE.md,idna-3.22.dist-info,no,no
+imagesize,2.0.1,Yoshiki Shibukawa <yoshiki@shibu.jp>,https://github.com/shibukawa/imagesize_py,MIT,no,,1,LICENSE.rst,imagesize-2.0.1.dist-info,no,no
+Jinja2,3.1.6,Pallets,https://github.com/pallets/jinja/,BSD-3-Clause,no,,1,LICENSE.txt,jinja2-3.1.6.dist-info,no,no
+joblib,1.6.0,Gael Varoquaux <gael.varoquaux@normalesup.org>,https://github.com/joblib/joblib,BSD-3-Clause,no,,1,LICENSE.txt,joblib-1.6.0.dist-info,no,no
+latex2mathml,3.81.1,Ronie Martinez,https://github.com/roniemartinez/latex2mathml,MIT,no,,0,,latex2mathml-3.81.1.dist-info,no,no
+lxml,6.2.1,lxml dev team,https://github.com/lxml/lxml,BSD-3-Clause,no,,2,LICENSE.txt; LICENSES.txt,lxml-6.2.1.dist-info,no,no
+MarkupSafe,3.0.4,Pallets,https://github.com/pallets/markupsafe/,BSD-3-Clause,no,,1,LICENSE.txt,markupsafe-3.0.4.dist-info,no,no
+modelscope,1.40.3,ModelScope team,https://github.com/modelscope/modelscope,Apache-2.0,no,,2,LICENSE; license_plate_detection_pipeline.py,modelscope-1.40.3.dist-info,no,no
+modelscope-hub,0.7.3,ModelScope team,https://github.com/modelscope/modelscope_hub,Apache-2.0,no,,1,LICENSE,modelscope_hub-0.7.3.dist-info,no,no
+more-itertools,11.2.1,Erik Rose <erikrose@grinchcentral.com>,https://github.com/more-itertools/more-itertools,MIT,no,,1,LICENSE,more_itertools-11.2.1.dist-info,no,no
+multidict,7.2.1,Andrew Svetlov <andrew.svetlov@gmail.com>,https://github.com/aio-libs/multidict,Apache-2.0,no,,1,LICENSE,multidict-7.2.1.dist-info,no,no
+narwhals,2.31.0,Marco Gorelli,https://github.com/narwhals-dev/narwhals,MIT,no,,1,LICENSE.md,narwhals-2.31.0.dist-info,no,no
+networkx,3.6.1,Aric Hagberg <hagberg@lanl.gov>,https://github.com/networkx/networkx,BSD-3-Clause,no,,1,LICENSE.txt,networkx-3.6.1.dist-info,no,no
+numpy,2.3.5,Travis E. Oliphant et al.,https://github.com/numpy/numpy,BSD-3-Clause,no,,3,LICENSE; LICENSE.md; LICENSE.txt,numpy-2.3.5.dist-info,yes,no
+onnxruntime,1.32.0,Microsoft Corporation,https://onnxruntime.ai,MIT,yes,ThirdPartyNotices.txt,1,LICENSE,onnxruntime-1.32.0.dist-info,no,no
+opencv-contrib-python,4.10.0.84,OpenCV Team,https://github.com/opencv/opencv-python,MIT AND Apache-2.0 (wrapper + OpenCV; bundled third-party licenses),no,,3,LICENSE-3RD-PARTY.txt; LICENSE.txt; haarcascade_license_plate_rus_16stages.xml,opencv_contrib_python-4.10.0.84.dist-info,no,no
+openpyxl,3.1.5,See AUTHORS,https://foss.heptapod.net/openpyxl/openpyxl,MIT,no,,1,LICENCE.rst,openpyxl-3.1.5.dist-info,yes,no
+opentelemetry-api,1.46.1,OpenTelemetry Authors <cncf-opentelemetry-contributors@lists.cncf.io>,https://github.com/open-telemetry/opentelemetry-python,Apache-2.0,no,,1,LICENSE,opentelemetry_api-1.46.1.dist-info,no,no
+opt-einsum,3.3.0,Daniel Smith,https://github.com/dgasmith/opt_einsum,MIT,no,,1,LICENSE,opt_einsum-3.3.0.dist-info,no,no
+packaging,26.4,Donald Stufft <donald@stufft.io>,https://github.com/pypa/packaging,Apache-2.0 OR BSD-2-Clause,no,,5,LICENSE; LICENSE.APACHE; LICENSE.BSD; __init__.py; _spdx.py,packaging-26.4.dist-info,no,no
+paddleocr,3.8.0,PaddlePaddle <paddleocr@baidu.com>,https://github.com/PaddlePaddle/PaddleOCR.git,Apache-2.0,no,,1,LICENSE,paddleocr-3.8.0.dist-info,yes,no
+paddlepaddle,3.2.0,Paddle-better@baidu.com,https://github.com/PaddlePaddle/Paddle,Apache-2.0,no,,1,LICENSE,paddlepaddle-3.2.0.dist-info,yes,no
+paddlex,3.8.0,PaddlePaddle Authors,https://github.com/PaddlePaddle/PaddleX,Apache-2.0,no,,1,LICENSE,paddlex-3.8.0.dist-info,yes,no
+pandas,3.1.2,The Pandas Development Team <pandas-dev@python.org>,https://github.com/pandas-dev/pandas,BSD-3-Clause,no,,19,BOTTLENECK_LICENCE; DATEUTIL_LICENSE; HAVEN_LICENSE; HAVEN_MIT; KLIB_LICENSE; LICENSE; LICENSE-APACHE; LICENSE-BOOST; LICENSE-MIT; MUSL_LICENSE; NUMPY_LICENSE; PACKAGING_LICENSE; PSF_LICENSE; PYPERCLIP_LICENSE; PYUPGRADE_LICENSE; SAS7BDAT_LICENSE; STATSBASE_JL_LICENSE; ULTRAJSON_LICENSE; XSIMD_LICENSE,pandas-3.1.2.dist-info,no,no
+pillow,12.1.0,"""Jeffrey A. Clark"" <aclark@aclark.net>",https://github.com/python-pillow/Pillow,MIT-CMU,no,,1,LICENSE,pillow-12.1.0.dist-info,yes,no
+premailer,3.10.0,Peter Bengtsson,http://github.com/peterbe/premailer,BSD-3-Clause,no,,1,LICENSE,premailer-3.10.0.dist-info,no,no
+prettytable,3.19.0,Luke Maurits <luke@maurits.id.au>,https://github.com/prettytable/prettytable,BSD-3-Clause,no,,1,LICENSE,prettytable-3.19.0.dist-info,no,no
+propcache,0.5.4,Andrew Svetlov,https://github.com/aio-libs/propcache,Apache-2.0,yes,NOTICE,2,LICENSE; NOTICE,propcache-0.5.4.dist-info,no,no
+protobuf,6.33.4,protobuf@googlegroups.com,https://developers.google.com/protocol-buffers/,BSD-3-Clause,no,,1,LICENSE,protobuf-6.33.4.dist-info,no,no
+psutil,7.2.2,Giampaolo Rodola,https://github.com/giampaolo/psutil,BSD-3-Clause,no,,1,LICENSE,psutil-7.2.2.dist-info,yes,no
+py-cpuinfo,9.0.0,Matthew Brennan Jones,https://github.com/workhorsy/py-cpuinfo,MIT,no,,1,LICENSE,py_cpuinfo-9.0.0.dist-info,no,no
+pyclipper,1.4.0,"Angus Johnson, Maxime Chalton, Lukas Treyer, Gregor Ratajc",https://github.com/fonttools/pyclipper,MIT,no,,1,LICENSE,pyclipper-1.4.0.dist-info,no,no
+pycparser,3.12,Eli Bendersky <eliben@gmail.com>,https://github.com/eliben/pycparser,BSD-3-Clause,no,,1,LICENSE,pycparser-3.12.dist-info,no,no
+pycryptodome,4.8.0,Helder Eijs <helderijs@gmail.com>,https://github.com/Legrandin/pycryptodome/,BSD-2-Clause AND Unlicense AND MIT,no,,2,LICENSE; LICENSE.rst,pycryptodome-4.8.0.dist-info,no,no
+pydantic,2.14.4,"Samuel Colvin <s@muelcolvin.com>, Eric Jolibois <em.jolibois@gmail.com>, Hasan Ramezani <hasan.r67@gmail.com>, Adrian Garcia Badaracco <1755071+adriangb@users.noreply.github.com>, Terrence Dorsey <terry@pydantic.dev>, David Montague <david@pydantic.dev>, Serge Matveenko <lig@countzero.co>, Marcelo Trylesinski <marcelotryle@gmail.com>, Sydney Runkle <sydneymarierunkle@gmail.com>, David Hewitt <mail@davidhewitt.dev>, Alex Hall <alex.mojaki@gmail.com>, Victorien Plot <contact@vctrn.dev>",https://github.com/pydantic/pydantic,MIT,no,,1,LICENSE,pydantic-2.14.4.dist-info,no,no
+pydantic_core,2.50.5,"Samuel Colvin <s@muelcolvin.com>, Adrian Garcia Badaracco <1755071+adriangb@users.noreply.github.com>, David Montague <david@pydantic.dev>, David Hewitt <mail@davidhewitt.dev>, Sydney Runkle <sydneymarierunkle@gmail.com>, Victorien Plot <contact@vctrn.dev>",https://github.com/pydantic/pydantic/tree/main/pydantic-core,MIT,no,,1,LICENSE,pydantic_core-2.50.5.dist-info,no,no
+pymupdf,2.2,Artifex,https://github.com/pymupdf/pymupdf,AGPL-3.0-only OR Artifex commercial (dual),no,,2,COPYING; GNU_AFFERO_GPL_3.0.txt,pymupdf-2.2.dist-info,yes,no
+pymupdf4llm,2.2,Artifex (PyMuPDF compatibility package),https://github.com/pymupdf/pymupdf,see pymupdf (compat shim; no separate license metadata),no,,0,,pymupdf4llm-2.2.dist-info,no,no
+pymupdf_layout,2.2,Artifex (PyMuPDF compatibility package),https://github.com/pymupdf/pymupdf,see pymupdf (compat shim; no separate license metadata),no,,0,,pymupdf_layout-2.2.dist-info,no,no
+pypdfium2,5.15.2,pypdfium2-team,https://github.com/pypdfium2-team/pypdfium2,BSD-3-Clause AND Apache-2.0 AND bundled third-party licenses,no,,36,Apache-2.0.txt; BSD-3-Clause.txt; CC-BY-4.0.txt; abseil.txt; agg23.txt; bigint.txt; brotli.txt; catapult.txt; cpu_features.txt; dragonbox-Apache2-LLVM.txt; dragonbox-Boost.txt; fast_float.txt; fdlibm.txt; fp16.txt; freetype.txt; harfbuzz.txt; highway.txt; icu.txt; inspector_protocol.txt; lcms.txt; libgcc_and_libstdc++.txt; libjpeg_turbo.ijg; libjpeg_turbo.md; libopenjpeg.txt; libpng.txt; libtiff.txt; libunwind.txt; libyuv.txt; llvm-libc.txt; musl.txt; pdfium-binaries.txt; pdfium.txt; simdutf.txt; strongtalk.txt; v8.txt; zlib.txt,pypdfium2-5.15.2.dist-info,no,no
+python-bidi,0.6.12,Meir Kriheli <mkriheli@gmail.com>,https://github.com/MeirKriheli/python-bidi,LGPL-3.0-or-later,no,,4,AUTHORS.rst; COPYING; COPYING.LESSER; LICENSE-THIRD-PARTY.yml,python_bidi-0.6.12.dist-info,no,no
+python-dateutil,4.0.0,Gustavo Niemeyer <gustavo@niemeyer.net>,https://github.com/dateutil/dateutil,BSD-3-Clause,no,,2,AUTHORS.md; LICENSE,python_dateutil-4.0.0.dist-info,no,no
+python-docx,1.2.0,Steve Canny <stcanny@gmail.com>,https://github.com/python-openxml/python-docx,MIT,no,,1,LICENSE,python_docx-1.2.0.dist-info,no,no
+PyYAML,6.0.2,Kirill Simonov,https://github.com/yaml/pyyaml,MIT,no,,1,LICENSE,PyYAML-6.0.2.dist-info,no,no
+regex,2026.12.10,Matthew Barnett <regex@mrabarnett.plus.com>,https://github.com/mrabarnett/mrab-regex,Apache-2.0 AND CNRI-Python,no,,1,LICENSE.txt,regex-2026.12.10.dist-info,no,no
+requests,2.34.2,Kenneth Reitz <me@kennethreitz.org>,https://github.com/psf/requests,Apache-2.0,yes,NOTICE,2,LICENSE; NOTICE,requests-2.34.2.dist-info,no,no
+ruamel.yaml,0.19.1,Anthon van der Neut,https://sourceforge.net/p/ruamel-yaml/code/ci/default/tree/,MIT,no,,1,LICENSE,ruamel_yaml-0.19.1.dist-info,no,no
+safetensors,0.7.0,Nicolas Patry <patry.nicolas@protonmail.com>,https://github.com/huggingface/safetensors,Apache-2.0,no,,1,LICENSE,safetensors-0.7.0.dist-info,no,no
+scikit-learn,1.10.0,scikit-learn developers,https://github.com/scikit-learn/scikit-learn,BSD-3-Clause,no,,2,COPYING; LICENSE,scikit_learn-1.10.0.dist-info,no,no
+scipy,1.18.1,SciPy Developers,https://github.com/scipy/scipy,BSD-3-Clause,no,,5,COPYING_QHULL.txt; LICENSE; LICENSE.md; LICENSE.txt; LICENSE_DOP,scipy-1.18.1.dist-info,no,no
+sentencepiece,0.2.2,Taku Kudo <taku@google.com>,https://github.com/google/sentencepiece,Apache-2.0,no,,0,,sentencepiece-0.2.2.dist-info,no,no
+setuptools,84.2.1,Python Packaging Authority <distutils-sig@python.org>,https://github.com/pypa/setuptools,MIT,yes,NOTICE,6,LICENSE; LICENSE.APACHE; LICENSE.BSD; LICENSE.txt; __init__.py; _spdx.py,setuptools-84.2.1.dist-info,no,no
+shapely,2.2.0,Sean Gillies,https://github.com/shapely/shapely,BSD-3-Clause,no,,3,LICENSE.txt; LICENSE_GEOS; LICENSE_win32,shapely-2.2.0.dist-info,no,no
+six,1.17.0,Benjamin Peterson,https://github.com/benjaminp/six,MIT,no,,1,LICENSE,six-1.17.0.dist-info,no,no
+soupsieve,4.1.5,Isaac Muse <Isaac.Muse@gmail.com>,https://github.com/facelessuser/soupsieve,MIT,no,,1,LICENSE.md,soupsieve-4.1.5.dist-info,no,no
+tabulate,0.10.0,Sergey Astanin <s.astanin@gmail.com>,https://github.com/astanin/python-tabulate,MIT,no,,1,LICENSE,tabulate-0.10.0.dist-info,no,no
+threadpoolctl,3.8.0,Thomas Moreau <thomas.moreau.2010@gmail.com>,https://github.com/joblib/threadpoolctl,BSD-3-Clause,no,,1,LICENSE,threadpoolctl-3.8.0.dist-info,no,no
+tiktoken,0.14.0,Shantanu Jain,https://github.com/openai/tiktoken,MIT,no,,1,LICENSE,tiktoken-0.14.0.dist-info,no,no
+tokenizers,0.23.3,"Nicolas Patry <patry.nicolas@protonmail.com>, Anthony Moi <anthony@huggingface.co>",https://github.com/huggingface/tokenizers,Apache-2.0,no,,0,,tokenizers-0.23.3.dist-info,no,no
+tqdm,4.70.1,tqdm developers,https://github.com/tqdm/tqdm,MPL-2.0 AND MIT,no,,1,LICENCE,tqdm-4.70.1.dist-info,no,no
+truststore,0.10.5,"Seth Michael Larson <sethmichaellarson@gmail.com>, David Glick <david@glicksoftware.com>",https://github.com/sethmlarson/truststore,MIT,no,,1,LICENSE,truststore-0.10.5.dist-info,no,no
+typing-inspection,0.4.5,Victorien Plot <contact@vctrn.dev>,https://github.com/pydantic/typing-inspection,MIT,no,,1,LICENSE,typing_inspection-0.4.5.dist-info,no,no
+typing_extensions,4.16.0,"""Guido van Rossum, Jukka Lehtosalo, Łukasz Langa, Michael Lee"" <levkivskyi@gmail.com>",https://github.com/python/typing_extensions,PSF-2.0,no,,1,LICENSE,typing_extensions-4.16.0.dist-info,no,no
+tzdata,2026.6,Python Software Foundation,https://github.com/python/tzdata,Apache-2.0,no,,2,LICENSE; LICENSE_APACHE,tzdata-2026.6.dist-info,no,no
+ujson,6.1.0,Jonas Tarnstrom,https://github.com/ultrajson/ultrajson,BSD-3-Clause AND TCL,no,,1,LICENSE.txt,ujson-6.1.0.dist-info,no,no
+urllib3,2.8.1,Andrey Petrov <andrey.petrov@shazow.net>,https://github.com/urllib3/urllib3,MIT,no,,1,LICENSE.txt,urllib3-2.8.1.dist-info,no,no
+wcwidth,0.9.6,Jeff Quast <contact@jeffquast.com>,https://github.com/jquast/wcwidth,MIT,no,,1,LICENSE,wcwidth-0.9.6.dist-info,no,no
+yarl,1.25.1,Andrew Svetlov,https://github.com/aio-libs/yarl,Apache-2.0,yes,NOTICE,2,LICENSE; NOTICE,yarl-1.25.1.dist-info,no,no

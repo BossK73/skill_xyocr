@@ -1,0 +1,82 @@
+# .gitignore — xyocr repository (C:\Users\ljk\skill_xyocr)
+# Updated 2026-12-16 after the E:\WIP -> C:\Users\ljk\skill_xyocr migration.
+
+# --- Runtime / installed copies that may be copied here by mistake -----------
+# Runtime stage (AGENTS.md): logs/ venv/ models/ objects/ config.json.
+# /logs/ is handled below (build-stage logs are currently ignored too).
+/venv/
+/.venv/
+/app/
+/models/
+/objects/
+/config.json
+/state/
+/tools/
+/installers/
+
+# --- Python caches / tooling ------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+.eggs/
+
+# --- Virtual environments ----------------------------------------------------
+.venv
+venv
+env
+ENV
+
+# --- Local machine config / secrets -----------------------------------------
+/scripts/config.json
+*.local.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# --- Generated logs / temporary files ---------------------------------------
+/logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*~
+~$*
+
+# --- Editor / OS -------------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+desktop.ini
+
+# Note: docs/ and scripts/ are the editable source.
+# assets/, tests/ and build/ are script-generated but useful deliverables;
+# they are intentionally kept tracked by default.
+# Do NOT globally ignore *.dwg, *.csv, *.pdf, *.png here: the DWG template,
+# THIRD_PARTY_INVENTORY.csv and the test fixtures need to be tracked.
+# The old /dist-style release ignore is replaced by tracking build/ explicitly.
+# If you prefer ignoring generated deliverables, uncomment:
+/assets/
+# /tests/
+/build/
