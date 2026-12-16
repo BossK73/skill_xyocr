@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "installRoot": "E:\\xyocr",
+  "pythonExe": "E:\\xyocr\\venv\\Scripts\\python.exe",
+  "modelDir": "E:\\xyocr\\models\\paddlex",
+  "outputDir": "C:\\Users\\ljk\\skill_xyocr\\logs\\tests",
+  "logDir": "C:\\Users\\ljk\\skill_xyocr\\logs\\tests",
+  "modelSource": "BOS",
+  "cpuThreads": 0,
+  "swapXY": true,
+  "ocrDpi": 200,
+  "ocrVersion": "PP-OCRv5",
+  "ocrDetModel": "PP-OCRv5_mobile_det",
+  "ocrRecModel": "PP-OCRv5_mobile_rec",
+  "ocrDetLimitSideLen": 960,
+  "ocrDetLimitType": "max",
+  "ocrRecBatchSize": 16,
+  "ocrPipeline": "image_ocr",
+  "accoreConsoleExe": "C:\\Program Files\\Autodesk\\AutoCAD 2024\\accoreconsole.exe",
+  "drawTimeoutSec": 180
+}

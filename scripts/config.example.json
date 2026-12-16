@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "installRoot": "D:\\xyocr-runtime",
+  "pythonExe": "D:\\xyocr-runtime\\venv\\Scripts\\python.exe",
+  "modelDir": "D:\\models\\paddlex",
+  "outputDir": "D:\\xyocr-runtime\\output",
+  "logDir": "D:\\xyocr-runtime\\logs",
+  "modelSource": "BOS",
+  "cpuThreads": 0,
+  "ocrDpi": 200,
+  "ocrVersion": "PP-OCRv5",
+  "accoreConsoleExe": "",
+  "drawTimeoutSec": 180,
+  "swapXY": true,
+  "ocrDetModel": "PP-OCRv5_mobile_det",
+  "ocrRecModel": "PP-OCRv5_mobile_rec",
+  "ocrDetLimitSideLen": 960,
+  "ocrDetLimitType": "max",
+  "ocrRecBatchSize": 16,
+  "ocrPipeline": "image_ocr"
+}
