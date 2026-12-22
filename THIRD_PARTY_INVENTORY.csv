@@ -1,5 +1,5 @@
 name,version,author,source_url,license,notice,notice_files,license_files_count,license_files,dist_info_dir,principal_runtime_component,bundled_in_skill_zip
-certifi,2026.1.4,Kenneth Reitz,https://github.com/certifi/python-certifi,MPL-2.0,no,,1,LICENSE,certifi-2026.1.4.dist-info,no,no
+certifi,2026.11.20,Kenneth Reitz,https://github.com/certifi/python-certifi,MPL-2.0,no,,1,LICENSE,certifi-2026.11.20.dist-info,no,no
 charset-normalizer,3.5.3,"""Ahmed R. TAHRI"" <tahri.ahmed@proton.me>",https://github.com/jawah/charset_normalizer,MIT,no,,1,LICENSE,charset_normalizer-3.5.3.dist-info,no,no
 colorama,0.4.6,Jonathan Hartley <tartley@tartley.com>,https://github.com/tartley/colorama,BSD-3-Clause,no,,1,LICENSE.txt,colorama-0.4.6.dist-info,no,no
 et_xmlfile,2.0.0,See AUTHORS.txt,https://foss.heptapod.net/openpyxl/et_xmlfile,MIT,no,,2,LICENCE.python; LICENCE.rst,et_xmlfile-2.0.0.dist-info,no,no

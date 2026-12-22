@@ -21,6 +21,7 @@
 - 方向恢复：EXIF Orientation 先经 Pillow `exif_transpose` 归一；`_process_image` 先走原流程（含 2× 放大），仍 non-ready 才试 90/180/270；仍 non-ready 才用投影剖面估计 ±30° skew 并旋转裁白边；比较 `_orientation_score` 取最优，记录 `meta.orientation`。PDF 用逐页弱页恢复，记录 `meta.orientation_pages`/`pages[].orientation`。pypdfium2 自动应用 `/Rotate` 元数据。仅自动补救，不自动补/改坐标。
 - 方向测试：`scripts/generate_orientation_tests.py` 从已有合成底图生成 `tests/orientation/` 26 个脱敏 case（旋转、倾斜、EXIF、PDF 内容旋转、PDF `/Rotate`、4 页混合）；`scripts/test_orientation_recovery.py` 断言坐标/状态/方向元数据。`test_privacy_audit.py` 保留。
 - 依赖锁定：pyproject 直接依赖 openpyxl、psutil、pypdfium2 5.16.0、rapidocrlite 5.0.0a18。PyMuPDF/PyMuPDFb 已全部移除（无 AGPL 依赖）；pypdfium2 用 page.render 渲染 PDF。另移除 Paddle/PaddleOCR/PaddleX/onnxruntime/OpenCV/SciPy/pandas/sklearn 等。
+- 2026-12-23 复核：certifi 从 2026.1.4 升级到 2026.11.20（uv lock --upgrade-package certifi 重新解析；uv.lock / requirements.lock.txt / NOTICE / THIRD_PARTY_INVENTORY 同步）。
 - `ocr_call.py` 有同文件 SHA256 缓存；支持 `--page`（1-based）、`--parcel`（序号/名称/点号/面积）、`--force`。缓存要求结果带 `meta.parser_sources`。
 - 解析来源：①《坐标转换成果表》（序号分组+跨页）；②《实测成果表》（点号+X+Y+D，无序号，按页成宗；OCR 把 X/Y 粘成一串也能拆）；③ 表头分列坐标表（按 X/Y 表头几何锚点定列，首列名和点号形状不设限，`测站`/复合点号可读；行内高程、施工 A/B 等额外数值列按列窗口隔离，不参与 X/Y 配对）；④《宗地图》拐点旁 `点号 X=… Y=…` 标注；⑤通用坐标对。多个来源的坐标一致时两份候选都保留，`duplicate_of` 互指并记非阻断 `duplicate_parcel_candidate`，由验收层确认/去重。
 - 同一宗地跨页按序号连续或后缀-前缀重叠合并；坐标去重覆盖相邻重复、首尾闭合重复和跨页重叠；`parcels[].duplicates_removed` / `dedupe_counts` 有计数。

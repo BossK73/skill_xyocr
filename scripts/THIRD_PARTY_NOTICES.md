@@ -26,7 +26,7 @@
 | psutil | 7.2.2 | BSD-3-Clause | https://github.com/giampaolo/psutil |
 | openpyxl | 3.1.5 | MIT | https://foss.heptapod.net/openpyxl/openpyxl |
 
-其余已锁定的传递依赖：certifi 2026.1.4 (MPL-2.0)、charset-normalizer 3.5.3 (MIT)、colorama 0.4.6 (BSD-3-Clause)、et_xmlfile 2.0.0 (MIT)、idna 3.22 (BSD-3-Clause)、PyYAML 6.0.2 (MIT)、requests 2.34.2 (Apache-2.0)、tqdm 4.70.1 (MPL-2.0 AND MIT)、urllib3 2.8.1 (MIT)。
+其余已锁定的传递依赖：certifi 2026.11.20 (MPL-2.0)、charset-normalizer 3.5.3 (MIT)、colorama 0.4.6 (BSD-3-Clause)、et_xmlfile 2.0.0 (MIT)、idna 3.22 (BSD-3-Clause)、PyYAML 6.0.2 (MIT)、requests 2.34.2 (Apache-2.0)、tqdm 4.70.1 (MPL-2.0 AND MIT)、urllib3 2.8.1 (MIT)。
 
 ## 3. 必须注意的许可证事项
 

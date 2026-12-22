@@ -45,7 +45,7 @@ Principal runtime components (installed by the installer; not bundled in the ski
 
 Other installed runtime Python distributions: PyYAML 6.0.2 (MIT),
 requests 2.34.2 (Apache-2.0), tqdm 4.70.1 (MPL-2.0 AND MIT), urllib3 2.8.1 (MIT),
-certifi 2026.1.4 (MPL-2.0), charset-normalizer 3.5.3 (MIT), idna 3.22 (BSD-3-Clause),
+certifi 2026.11.20 (MPL-2.0), charset-normalizer 3.5.3 (MIT), idna 3.22 (BSD-3-Clause),
 colorama 0.4.6 (BSD-3-Clause), et_xmlfile 2.0.0 (MIT).
 
 This list identifies the principal runtime components; it is not a complete
