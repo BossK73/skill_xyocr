@@ -33,7 +33,7 @@ def load_config(config_path=None):
     rootp = Path(str(root)).expanduser()
     if not rootp.is_absolute(): rootp = (p.parent / rootp).resolve()
     data['installRoot'] = str(rootp)
-    defaults = {'outputDir': 'objects', 'logDir': 'logs', 'modelDir': 'models/paddlex', 'pythonExe': 'venv/Scripts/python.exe'}
+    defaults = {'outputDir': 'objects', 'logDir': 'logs', 'modelDir': 'models/ppocrv6', 'pythonExe': 'venv/Scripts/python.exe'}
     for key, rel in defaults.items():
         v = data.get(key)
         if v is None or str(v).strip() == '':

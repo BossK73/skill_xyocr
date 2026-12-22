@@ -1,164 +1,46 @@
-# xyocr third-party licenses and NOTICE draft
+# xyocr third-party licenses and NOTICE audit (1.1.0)
 
-审计日期：2026-12-16  
-审计范围：运行区依赖快照（Python 3.12.16、venv 中 107 个 Python 发行包、2 个 PP-OCRv5 模型目录及其 6 个文件，xyocr 自己的脚本/资产）+ logo 用 Barlow-Bold.ttf 字体。
+审计日期：2026-12-23
+审计范围：1.1.0 运行区（Python 3.12.16；UV 锁定的 15 个 Python 发行包；PP-OCRv6 small 的 3 个 Apache-2.0 模型文件；xyocr 自己的脚本/资产；logo 用 Barlow-Bold.ttf）。
 
-这是工程上的依赖与许可证清点，不是法律意见。发布/商业分发前的最终合规判断应由你或律师确认。
+本文件是工程上的依赖与许可证清点，不是法律意见。
 
-## 1. 可直接使用的 NOTICE（简版）
+## 1. 1.1.0 变更摘要
 
-把下面文字作为发布包顶层 NOTICE（可再按需要补 URL；完整表见本文件第 2 节和第 4 节）：
+- 执行层 OCR 由 PaddlePaddle/PaddleOCR/PaddleX + PP-OCRv5 改为 RapidOCRLite 5.0.0a18 + PP-OCRv6 small。
+- 删除了 Paddle 生态及其连带依赖（onnxruntime、OpenCV、SciPy、pandas、scikit-learn 等）；依赖从 107 个 Python 发行包降为 15 个（另做 PII 扫除）。
+- PDF 渲染由 PyMuPDF 改为 pypdfium2 5.16.0（Apache-2.0 代码 + BSD-3-Clause 绑定/PDFium；附带第三方许可证）。移除 PyMuPDF/PyMuPDFb，消除 AGPL 商用风险并减少体积。
+- PP-OCRv6 small 模型（Apache-2.0）：`PP-OCRv6_det_small.onnx`、`PP-OCRv6_rec_small.onnx`、`ppocrv6_dict.txt`；由 `scripts/ocr_models.py` 下载并做 SHA-256 校验，不进入 skill zip。
+- RapidOCRLite wheel 自带的可选 `rapidocr/models/lite`（Indra OCR，modified OpenRAIL-M，**不是 Apache-2.0**）从未被 xyocr 选择；`install_skill.ps1` 在 `uv sync` 后删除该目录。xyocr 只使用 Apache-2.0 的 PP-OCRv6 官方模型。
 
-```text
-NOTICE
+## 2. 主要运行时组件（安装器安装，不在 skill zip 内）
 
-skill_xyocr (hereinafter “xyocr”)
-Copyright 2026 李靖康. All rights reserved.
-Licensed under the Apache License, Version 2.0; see LICENSE.
+| 组件 | 版本 | 许可证 | 来源 |
+|---|---:|---|---|
+| Python | 3.12.16 | PSF-2.0 | https://github.com/python/cpython |
+| RapidOCRLite | 5.0.0a18 | Apache-2.0 | https://github.com/RapidAI/RapidOCRLite |
+| PP-OCRv6_det_small / PP-OCRv6_rec_small / ppocrv6_dict.txt | v3.10.0 模型 | Apache-2.0 | PaddlePaddle/PaddleOCR model cards; RapidAI/RapidOCR v3.10.0 files on ModelScope |
+| pypdfium2 | 5.16.0 | Apache-2.0 / BSD-3-Clause（含 PDFium 与第三方 licenses） | https://github.com/pypdfium2-team/pypdfium2 |
+| Pillow | 12.1.0 | MIT-CMU | https://github.com/python-pillow/Pillow |
+| NumPy | 2.3.5 | BSD-3-Clause | https://github.com/numpy/numpy |
+| psutil | 7.2.2 | BSD-3-Clause | https://github.com/giampaolo/psutil |
+| openpyxl | 3.1.5 | MIT | https://foss.heptapod.net/openpyxl/openpyxl |
 
-Modified first-party component:
-1. AutoPolyLineLisp (Apache-2.0)
-   Original source: https://github.com/BossK73/AutoPolyLineLisp
-   This component has been modified in xyocr (last modified: 2026-12-15).
-   A modification notice is included in BatchPolyLine.lsp: "xyocr adaptation appended 2026-12-15. Original v0.4.1 code above is preserved."
-   The original work remains licensed under the Apache License, Version 2.0,
-   and xyocr's modifications are likewise licensed under the Apache License,
-   Version 2.0. A copy of the Apache License 2.0 is included in this distribution.
-   Original copyright notices are retained in the source file (BatchPolyLine.lsp).
+其余已锁定的传递依赖：certifi 2026.1.4 (MPL-2.0)、charset-normalizer 3.5.3 (MIT)、colorama 0.4.6 (BSD-3-Clause)、et_xmlfile 2.0.0 (MIT)、idna 3.22 (BSD-3-Clause)、PyYAML 6.0.2 (MIT)、requests 2.34.2 (Apache-2.0)、tqdm 4.70.1 (MPL-2.0 AND MIT)、urllib3 2.8.1 (MIT)。
 
-The xyocr installer installs third-party runtime software and models into a
-local runtime environment. Those components are not bundled in the skill zip.
-Their copyrights, licenses and attribution notices remain with their respective owners.
+## 3. 必须注意的许可证事项
 
-Principal runtime components (installed by the installer; not bundled in the skill zip):
-1. Python 3.12.16 (PSF-2.0)
-2. PaddlePaddle 3.2.0 (Apache-2.0)
-3. PaddleOCR 3.8.0 (Apache-2.0)
-4. PaddleX 3.8.0 (Apache-2.0)
-5. PP-OCRv5_mobile_det / PP-OCRv5_mobile_rec  PaddleOCR official models (see upstream PaddleOCR model card for licensing)
-6. PyMuPDF 2.2 (GNU AGPL-3.0-only or Artifex commercial)
-7. Pillow 12.1.0 (MIT-CMU)
-8. NumPy 2.3.5 (BSD-3-Clause)
-9. psutil 7.2.2 (BSD-3-Clause)
-10. openpyxl 3.1.5 (MIT)
+1. RapidOCRLite 的 Python 包许可证为 Apache-2.0；wheel 中可选 Indra `model_type="lite"` 权重是修改版 OpenRAIL-M（有使用限制），**不属于 Apache-2.0**。`ocr_models.py` 只列 PP-OCRv6 Apache-2.0 模型，安装器安装后删除 `rapidocr/models/lite`。若有人自行运行 `model_type="lite"` 或使用该权重，不属于 xyocr 的支持范围。
+2. PP-OCRv6 模型卡在 Hugging Face 标注 `license: apache-2.0`（PaddlePaddle/PP-OCRv6_small_det、PaddlePaddle/PP-OCRv6_small_rec）。本仓库从 RapidAI/RapidOCR v3.10.0 的 ModelScope 分发地址下载同名 ONNX，并对 det/rec/字典三个文件做 SHA-256 校验。
+3. pypdfium2 是 Apache-2.0；其绑定与 PDFium 部分涉及 BSD-3-Clause，并包含 ICU、FreeType、libjpeg-turbo 等第三方许可证（随 wheel 的 dist-info licenses 提供，另汇总在 `third_party_notices/pypdfium2-5.16.0.LICENSES.txt`）。这些都是宽松/兼容许可；分发时需保留全部许可证文本与归属。
+4. requests 的 NOTICE 原文保留在 `third_party_notices/requests-2.34.2.NOTICE.txt`（Apache-2.0 Section 4(d)）。1.0.3 的 onnxruntime/propcache/setuptools/yarl NOTICE 随相应依赖一并移除，不再适用。
+5. certifi 为 MPL-2.0，tqdm 为 MPL-2.0 AND MIT；这些包的许可证全文随各自 dist-info 保留在 venv 中。
+6. uv（MIT OR Apache-2.0）和 uv 托管的 CPython 只在安装阶段使用/提供，不计入上述 Python 发行包。AutoCAD 的 accoreconsole.exe 是用户自有商业软件，不随项目分发。
+7. 字体 Barlow-Bold.ttf（SIL OFL 1.1，仅用于生成 `xyocr-avatar-512.png`，字体不随包）与修改自 AutoPolyLineLisp 的 `BatchPolyLine.lsp`（Apache-2.0）的声明见根 NOTICE。
 
-This list identifies the principal runtime components; it is not a complete
-third-party notice. Components not listed here but present in
-THIRD_PARTY_INVENTORY.csv remain subject to their own licenses.
+## 4. 清单与来源
 
-THIRD_PARTY_INVENTORY.csv is provided with this NOTICE and must accompany the
-distribution. It is a snapshot, dated 2026-12-16, of all Python distributions
-after installation (versions, authors, source URLs, licenses and NOTICE flags).
-
-The following upstream NOTICE texts are retained in third_party_notices\:
-1. onnxruntime 1.32.0 — third_party_notices\onnxruntime-1.32.0.ThirdPartyNotices.txt
-2. propcache 0.5.4 — third_party_notices\propcache-0.5.4.NOTICE.txt
-3. requests 2.34.2 — third_party_notices\requests-2.34.2.NOTICE.txt
-4. yarl 1.25.1 — third_party_notices\yarl-1.25.1.NOTICE.txt
-5. setuptools 84.2.1 — third_party_notices\setuptools-84.2.1.config.NOTICE.txt
-6. setuptools 84.2.1 — third_party_notices\setuptools-84.2.1.validate_pyproject.NOTICE.txt
-
-PyMuPDF is dual-licensed: GNU AGPL-3.0-only or an Artifex commercial license.
-The skill zip itself does not bundle PyMuPDF; the installer installs it into the runtime environment.
-xyocr imports PyMuPDF in-process (import pymupdf as fitz) to open and rasterize
-input PDFs. If you distribute xyocr (including as part of an installed environment)
-in a form that bundles PyMuPDF to third parties, you must comply with
-GNU AGPL-3.0-only or obtain an Artifex commercial license; this applies whether
-or not PyMuPDF was modified. A NOTICE entry alone is not sufficient. If you offer
-a modified version over a network, also assess the source-offer obligation under
-AGPL section 13.
-
-PyMuPDF is not an external tool. xyocr's JSON, CSV, DWG, and DXF outputs are
-generated from user-supplied documents; this NOTICE makes no determination
-about the copyright status of those outputs and does not limit the AGPL
-obligations for distributing PyMuPDF itself.
-
-Autodesk AutoCAD and accoreconsole are NOT distributed by this project; they are
-external system dependencies under the user's own Autodesk license.
-
-Bundled logo asset:
-xyocr-avatar-512.png was rendered from the text "X,Y" using Barlow-Bold.ttf
-(Barlow Bold, version 1.408). Copyright 2017 The Barlow Project Authors
-(https://github.com/jpt/barlow), by Jeremy Tribby / Tribby Type; licensed
-under the SIL Open Font License, Version 1.1. The font file itself is not
-included in the skill zip. The full license text is retained in the source
-repository at logo/fonts/OFL.txt.
-
-xyocr is provided "AS IS", without warranty of any kind, express or implied,
-including but not limited to the warranties of merchantability, fitness for a
-particular purpose, and non-infringement.
-
-To the maximum extent permitted by applicable law, the author(s) and
-copyright holder(s) of xyocr shall not be liable for any claim, damages, or
-other liability — whether in contract, tort, or otherwise — arising from,
-out of, or in connection with xyocr or the use or other dealings in xyocr.
-This includes, without limitation, direct, indirect, incidental, special,
-consequential, or punitive damages, loss of data, loss of profits, or
-business interruption.
-
-Users are solely responsible for:
-1. determining whether their use of xyocr complies with all applicable laws,
-   regulations, and third-party rights;
-2. obtaining any licenses, permits, or authorizations required for their
-   specific use case;
-3. implementing appropriate testing, safeguards, and human oversight before
-   relying on xyocr's output in any production, commercial, or high-risk
-   environment.
-
-This disclaimer does not modify the terms of any open-source license
-applicable to xyocr or its third-party components. Where a conflict exists,
-the applicable license terms prevail over this disclaimer.
-```
-
-说明：以上 NOTICE 只解决第三方归属披露，不授予 xyocr 自己代码的版权许可；如果你的项目也要开源或被第三方分发，请另加自己的 LICENSE（发布仓库根目录已有 LICENSE 与 NOTICE；运行区不含它们）。
-
-## 2. Principal runtime components（安装器安装；不在 skill zip 内）
-
-以下列表与 NOTICE 中的 Principal runtime components 对应；这些依赖由安装器安装，不在 skill zip 内。
-
-| 组件 | 版本 | 作者/版权方（metadata） | 源代码/官方地址 | 许可证 | NOTICE 文件 |
-|---|---:|---|---|---|---|
-| Python | 3.12.16 | Python Software Foundation；Guido van Rossum 等 | https://github.com/python/cpython | PSF-2.0；随 Python base 的 LICENSE.txt（含历史许可） | 无单独 NOTICE（LICENSE.txt 内有历史 notices） |
-| PaddleOCR | 3.8.0 | PaddlePaddle <paddleocr@baidu.com> | https://github.com/PaddlePaddle/PaddleOCR | Apache-2.0 | 否（有 LICENSE） |
-| PaddlePaddle | 3.2.0 | PaddlePaddle 社区 | https://github.com/PaddlePaddle/Paddle | Apache-2.0 | 否（有 LICENSE） |
-| PaddleX | 3.8.0 | PaddlePaddle Authors | https://github.com/PaddlePaddle/PaddleX | Apache-2.0 | 否（有 LICENSE） |
-| PP-OCRv5_mobile_det | model files (inference.yml) | PaddlePaddle/PaddleOCR | https://github.com/PaddlePaddle/PaddleOCR | 参见上游 PaddleOCR model card（模型目录内无独立 LICENSE） | 否（模型目录无 LICENSE/NOTICE） |
-| PP-OCRv5_mobile_rec | model files (inference.yml) | PaddlePaddle/PaddleOCR | 同上 | 同上 | 否（模型目录无 LICENSE/NOTICE） |
-| PyMuPDF | 2.2 | Artifex Software, Inc. <support@artifex.com> | https://github.com/pymupdf/pymupdf | **GNU AGPL-3.0-only OR Artifex Commercial（双许可）** | 否；有 COPYING 和 GNU_AFFERO_GPL_3.0.txt |
-| pymupdf4llm | 2.2 | Artifex（PyMuPDF 兼容空包） | https://github.com/pymupdf/pymupdf | 随 PyMuPDF（无独立许可证 metadata，也无 license 文件） | 否 |
-| pymupdf_layout | 2.2 | Artifex（PyMuPDF 兼容空包） | https://github.com/pymupdf/pymupdf | 随 PyMuPDF（无独立许可证 metadata，也无 license 文件） | 否 |
-| Pillow（PIL） | 12.1.0 | Jeffrey A. Clark / Python Pillow contributors | https://github.com/python-pillow/Pillow | MIT-CMU | 否（有 LICENSE） |
-| NumPy | 2.3.5 | Travis E. Oliphant et al. / NumPy Developers | https://github.com/numpy/numpy | BSD-3-Clause | 否（有 LICENSE） |
-| psutil | 7.2.2 | Giampaolo Rodola | https://github.com/giampaolo/psutil | BSD-3-Clause | 否（有 LICENSE） |
-| openpyxl | 3.1.5 | openpyxl AUTHORS | https://foss.heptapod.net/openpyxl/openpyxl | MIT | 否（有 LICENCE.rst） |
-
-以下不在 venv 中：**uv 0.13.9** — Astral Software Inc.，https://github.com/astral-sh/uv ，MIT OR Apache-2.0（安装阶段使用）；**AutoCAD 2024 的 accoreconsole** — 商业软件，不随项目分发；**BatchPolyLine.lsp** — 修改自上游 AutoPolyLineLisp（Apache-2.0），Original source https://github.com/BossK73/AutoPolyLineLisp，Copyright 2025-2026 李靖康；**Barlow-Bold.ttf** — Barlow Bold 1.408，Copyright 2017 The Barlow Project Authors，Jeremy Tribby / Tribby Type，SIL Open Font License 1.1，https://github.com/jpt/barlow（仅用于生成发行包顶层 xyocr-avatar-512.png，字体本身不随包；OFL 原文见 logo/fonts/OFL.txt）；见 NOTICE 与 LICENSE。
-
-## 3. 许可证注意事项（必须看）
-
-1. **PyMuPDF 是 AGPL-3.0-only 或 Artifex 商业许可，不是 MIT/Apache。** xyocr 在进程内 import pymupdf as fitz 读取并渲染输入 PDF，不是 external tool。若分发物捆绑了 PyMuPDF（例如随附 venv 或 site-packages），需遵守 AGPL 的源码/许可义务；若以网络服务方式提供修改版，还要评估 AGPL 第13条。只写 NOTICE 不能替代 AGPL 合规义务。
-2. **LGPL**（随包至少包括 crc32c、cssutils、encutils、python-bidi）需要保留许可证、版权声明，并确保用户可替换该库；不要只把它们列在 NOTICE 里而不分发许可证文本。
-3. **复合/多许可证**：opencv-contrib-python 有 wrapper 的 MIT LICENSE、OpenCV 的 Apache-2.0 以及 155KB 的 LICENSE-3RD-PARTY.txt；pypdfium2 随包有 PDFium/FreeType/ICU/OpenH264 等大量 BUILD_LICENSES；pycryptodome、regex、ujson、tqdm 等为 AND 复合许可。请保留各自 dist-info / package 里的全套文件，不能只写一个许可证名。
-4. **缺独立 license 文件的 6 个包**：bce-python-sdk、latex2mathml、pymupdf4llm、pymupdf_layout、sentencepiece、tokenizers。它们 metadata/classifier 有许可证线索；发布前建议从对应上游仓库补齐 LICENSE 原文。pymupdf4llm/pymupdf_layout 是空兼容包，法律上随 PyMuPDF；其余请以上游/律师为准。
-5. 版本是 2026-12-16 安装快照；requirements.lock.txt 是锁定依赖的基准。分发前请以实际打包的 wheel 为准重新生成清单。
-
-## 4. 必须保留的上游 NOTICE 文件（Apache-2.0 Section 4(d)）
-
-5 个发行包共包含 6 个实际 NOTICE 文件；请原样保留（不可只写“见上游”）：
-
-- onnxruntime 1.32.0：third_party_notices\onnxruntime-1.32.0.ThirdPartyNotices.txt（341,120 bytes，含大量第三方软件归属）
-- propcache 0.5.4：third_party_notices\propcache-0.5.4.NOTICE.txt
-- requests 2.34.2：third_party_notices\requests-2.34.2.NOTICE.txt
-- yarl 1.25.1：third_party_notices\yarl-1.25.1.NOTICE.txt
-- setuptools 84.2.1：third_party_notices\setuptools-84.2.1.config.NOTICE.txt
-- setuptools 84.2.1：third_party_notices\setuptools-84.2.1.validate_pyproject.NOTICE.txt
-
-（requests 的 NOTICE 为 “Requests / Copyright 2019 Kenneth Reitz”；propcache 与 yarl 为 Andrew Svetlov and aio-libs team 的 Apache-2.0 声明；setuptools 的两份 NOTICE 引用 validate-pyproject 等第三方代码。）
-
-## 5. 完整依赖清单
-
-- THIRD_PARTY_INVENTORY.csv：107 个已安装 Python 发行包，逐项列 name、version、author、source_url、归一化 license、notice 是否有、license_files、dist-info 目录，以及 principal_runtime_component（是否 NOTICE 列出的主要运行时组件）与 bundled_in_skill_zip（当前均为 no）两个英文标记列。
-- 审计数据源：每个 dist 的 METADATA（PEP 639 License-Expression / 旧 License / License classifier）、dist-info 中的 LICENSE/COPYING/NOTICE 文件、以及 PyPI/官方仓库补充（aistudio-sdk 缺仓库 URL，仅能给出 PyPI 页面）。
-- 5 个包有 NOTICE；101 个有独立 LICENSE/COPYING 文件；6 个无独立 license 文件（见上）。
-- 许可证以 MIT、BSD-3-Clause、Apache-2.0 为主，另有 MPL、LGPL、PSF、AGPL 及复合/多许可证；不要用汇总统计代替逐包文本。
-- 另有系统/外部工具 Python 3.12.16（PSF-2.0，UV-managed CPython，LICENSE.txt）与 uv 0.13.9（MIT OR Apache-2.0，仅安装器使用）；它们不在这 107 个 pip 包里。
+- `THIRD_PARTY_INVENTORY.csv`：2026-12-23 快照，15 个已安装 Python 发行包 + 1 行 Barlow-Bold.ttf。字段为 name、version、author、source_url、license、notice、notice_files、license_files_count、license_files、dist_info_dir、principal_runtime_component、bundled_in_skill_zip。
+- 数据源：每个 dist 的 METADATA（PEP 639 License-Expression / License / classifiers）、dist-info 中 LICENSE/COPYING/NOTICE 文件；以及 PyPI/上游仓库补充的 source_url。
+- 许可证全文（dist-info）随 `uv sync --locked` 安装到验证环境中；skill zip 本身只带根 NOTICE、LICENSE、本文件与 `third_party_notices/`。
+- 与 1.0.3 相比的 Python 包数量：107 → 15。已在实机按锁文件复现（`uv sync --locked`）。

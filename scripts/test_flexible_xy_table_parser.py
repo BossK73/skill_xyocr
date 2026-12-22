@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import importlib.util
 from pathlib import Path
+from ocr_contract import PARSER_VERSION
 
 HERE = Path(__file__).resolve().parent
 os.environ['XYOCR_CONFIG'] = str(HERE / 'test-config.json')
@@ -19,7 +20,7 @@ spec.loader.exec_module(proxy)
 
 
 def _item(text, box, page=0):
-    return {'page': page, 'raw_text': text, 'bbox': box, 'confidence': 0.99, 'source': 'ocr_v5', 'component': 'ocr'}
+    return {'page': page, 'raw_text': text, 'bbox': box, 'confidence': 0.99, 'source': 'ocr_v6', 'component': 'ocr'}
 
 
 def _wide_fixture():
@@ -62,7 +63,7 @@ def test_wide_table_with_extra_columns():
     assert result['review_state']['status'] == 'ready', result['review_state']
     assert result['issues'] == [], result['issues']
     assert result['meta']['parser_sources'] == ['boundary_table']
-    assert result['meta']['parser_version'] == '2026-12-22-imageocr-4'
+    assert result['meta']['parser_version'] == PARSER_VERSION
 
 
 def test_header_variants_and_extra_numeric_columns():

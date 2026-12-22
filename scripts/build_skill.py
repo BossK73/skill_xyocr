@@ -45,12 +45,12 @@ REQUIRED_RELEASE_ENTRIES = (
     'xyocr-avatar-512.png',
     'scripts/install_skill.ps1', 'scripts/first_run.py', 'scripts/draw_dwg.py',
     'scripts/BatchPolyLine.lsp', 'scripts/empty_r2010.dwg',
-    'scripts/proxy.py',
+    'scripts/proxy.py', 'scripts/ocr_models.py', 'scripts/ocr_contract.py', 'scripts/ocr_orientation.py',
     'scripts/pyproject.toml', 'scripts/uv.lock', 'scripts/.python-version',
 )
 SKILL_SCRIPT_FILES = (
     'apply_corrections.py', 'artifact_store.py', 'draw_dwg.py', 'export_coords.py',
-    'ocr_call.py', 'parcel_select.py', 'review_result.py', 'review_state.py',
+    'ocr_call.py', 'ocr_models.py', 'ocr_contract.py', 'ocr_orientation.py', 'parcel_select.py', 'review_result.py', 'review_state.py',
     'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'proxy.py', 'BatchPolyLine.lsp', 'pyproject.toml', 'uv.lock', '.python-version',
     'config.example.json', 'requirements.lock.txt', 'THIRD_PARTY_NOTICES.md',
 )

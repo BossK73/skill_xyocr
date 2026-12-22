@@ -171,6 +171,29 @@ def cmd_status(cfg, args):
     _emit(cfg, st)
 
 
+def cmd_models(cfg, args):
+    """Verify/download the three PP-OCRv6 files selected by config (Apache-2.0)."""
+    try:
+        from ocr_models import ensure_models, MODEL_SOURCE
+    except Exception as exc:
+        print(json.dumps({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)}, ensure_ascii=False))
+        return 1
+    def _log(message):
+        print('[xyocr] ' + str(message), file=sys.stderr)
+    try:
+        det = cfg.get('ocrDetModel') or 'PP-OCRv6_det_small'
+        rec = cfg.get('ocrRecModel') or 'PP-OCRv6_rec_small'
+        files = ensure_models(cfg.get('modelDir'), det, rec, log=_log, force=bool(args.force))
+    except Exception as exc:
+        print(json.dumps({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc),
+                          'hint': 'check network access to the PP-OCRv6 model URLs and the modelDir write permission, then rerun first_run.py models'}, ensure_ascii=False))
+        return 1
+    print(json.dumps({'ok': True, 'modelDir': str(cfg.get('modelDir')), 'source': MODEL_SOURCE,
+                      'license': 'Apache-2.0', 'ocrDetModel': det, 'ocrRecModel': rec,
+                      'files': files}, ensure_ascii=False))
+    return 0
+
+
 def cmd_select_accore(cfg, args):
     st = _state(cfg)
     p = Path(args.path).expanduser()
@@ -340,6 +363,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('probe'); p.add_argument('--config', default=None); p.add_argument('--force-host', action='store_true'); p.add_argument('--force-accore', action='store_true')
     p = sub.add_parser('status'); p.add_argument('--config', default=None)
+    p = sub.add_parser('models'); p.add_argument('--config', default=None); p.add_argument('--force', action='store_true')
     p = sub.add_parser('select-accore'); p.add_argument('path'); p.add_argument('--config', default=None)
     p = sub.add_parser('preflight'); p.add_argument('--config', default=None); p.add_argument('--force', action='store_true')
     args = ap.parse_args(argv)
@@ -347,6 +371,7 @@ def main(argv=None):
         cfg = load_config(args.config)
         if args.cmd == 'probe': cmd_probe(cfg, args); return 0
         if args.cmd == 'status': cmd_status(cfg, args); return 0
+        if args.cmd == 'models': return cmd_models(cfg, args)
         if args.cmd == 'select-accore': return cmd_select_accore(cfg, args)
         if args.cmd == 'preflight': return cmd_preflight(cfg, args)
     except Exception as exc:

@@ -15,7 +15,7 @@ spec.loader.exec_module(proxy)
 
 
 def _item(text, box, page=0):
-    return {'page': page, 'raw_text': text, 'bbox': box, 'confidence': 0.99, 'source': 'ocr_v5', 'component': 'ocr'}
+    return {'page': page, 'raw_text': text, 'bbox': box, 'confidence': 0.99, 'source': 'ocr_v6', 'component': 'ocr'}
 
 
 def build_page():

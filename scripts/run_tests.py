@@ -138,7 +138,11 @@ def check_case(c, doc):
             if not row: errs.append('page_index missing page %s' % pg); continue
             if pid not in row.get('parcel_ids', []): errs.append('page_index missing %s at %s' % (pid, pg))
             if row.get('roles', {}).get(pid) != ep['page_roles'][j]: errs.append('page_index role %s@%s got %r' % (pid, pg, row.get('roles', {}).get(pid)))
-    if (doc.get('meta') or {}).get('ocr_pipeline') != 'image_ocr': errs.append('meta ocr_pipeline not image_ocr')
+    meta = doc.get('meta') or {}
+    if meta.get('ocr_pipeline') != 'image_ocr': errs.append('meta ocr_pipeline not image_ocr')
+    if meta.get('ocr_engine') != 'RapidOCRLite': errs.append('meta ocr_engine not RapidOCRLite: %r' % meta.get('ocr_engine'))
+    if meta.get('ocr_version') != 'PP-OCRv6': errs.append('meta ocr_version not PP-OCRv6')
+    if any(it.get('source') != 'ocr_v6' for it in (doc.get('raw_items') or [])): errs.append('raw_items source not ocr_v6')
     if c.get('coordinate_style') in ('aux_table', 'area_table') and (doc.get('review_state') or {}).get('status') != 'ready':
         errs.append('%s review_state not ready: %r' % (c['coordinate_style'], (doc.get('review_state') or {}).get('status')))
     return errs

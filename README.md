@@ -1,9 +1,19 @@
 # skill_xyocr
 
-A skill designed for Windows version WorkBuddy, extracts land coordinates from PDFs or screenshots and draws the land red line.
+`xyocr` is a Windows WorkBuddy skill. It reads land-parcel coordinates (X, Y) from images or PDFs, lets the user review and correct the results, exports them to CSV, and — after the user confirms — asks the local AutoCAD to draw a closed land red line as DWG/DXF.
 
-All inputs are processed uniformly by local-CPU image OCR. Recognition results, issues and a candidate coordinate CSV are returned to the Skill user layer for review or correction. After the user explicitly confirms—or explicitly preauthorizes drawing of ready results without open issues—the local AutoCAD generates .dwg and .dxf. CSV, DWG and DXF are delivered to the WorkBuddy session workspace (or a user-specified directory via --deliver-dir); objects keeps only source files, hashes and indexes.
+## How it is organized
 
-Just let WorkBuddy read SKILL.md to install.
+| Part | Role |
+|---|---|
+| User | Supplies the source file and confirms or corrects the result. |
+| Assistant | Follows the skill instructions, calls the scripts and explains the result. |
+| Execution layer | Local OCR, coordinate parsing/review/export, drawing, and supporting scripts. |
+| State layer | Local files, the object index and cached results. |
 
-Tested successfully on Windows 11 and AutoCAD 2024 in a Chinese-language environment.
+- Images use one local OCR path; PDF pages are rendered to images first.
+- OCR issues are reported as review items and never stop the flow.
+- Drawing requires the user's confirmation, unless a ready result was explicitly pre-authorized.
+- The release contains instructions, documentation, license notices and scripts. At runtime, configuration, logs, OCR models, a Python environment and object state live alongside or outside the skill directory as configured; the large runtime parts can be placed elsewhere.
+
+To install, ask WorkBuddy to read `SKILL.md` and follow its deployment document.

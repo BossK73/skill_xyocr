@@ -212,7 +212,7 @@ TABLE_HEADERS = [('序号', 70), ('原点号', 310), ('原坐标X(m)', 520), ('�
 AUX_POINT_IDS = ('P-01', 'P-02', 'Q-03-A', 'Q-03-B', 'R-04-A', 'R-04-B')
 
 AREA_POINT_IDS = ('W101', 'W102', 'W103', 'W104', 'T205', 'T204')
-# Last id is deliberately drawn as 7204 to simulate a lost leading T.
+# Last id is deliberately drawn without its leading letter to simulate a lost prefix.
 AREA_POINT_TEXT = ('W101', 'W102', 'W103', 'W104', 'T205', '7204')
 
 

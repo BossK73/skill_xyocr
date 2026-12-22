@@ -14,6 +14,14 @@
 - `scripts\test_review_workflow.py` — 复核/人工更正回归（无 OCR）
 - `scripts\test_measured_table_parser.py` — 《实测成果表》(点号+X+Y+D) 解析回归（无 OCR、无网络）
 - `scripts\test_flexible_xy_table_parser.py` — 表头分列坐标表回归：全合成 18 行宽表（测站首列 + 高程/施工 A/B 额外列）、表头变体、中文坐标别名和数字点号修复用例（无 OCR、无网络）
+- `scripts\test_ocr_engine_contract.py` — 1.1.0 OCR 执行层契约：Apache-2.0 模型 manifest/hash 校验 + 伪造 RapidOCROutput 适配 + meta 字段（无推断、无网络）
+- `scripts\test_upscale_recovery.py` — 2× LANCZOS 自动放大重试回归（合成降采样图，需模型）
+- `scripts\test_decimal_repair.py` — 地图丢小数点修复与误修正边界单元测试（无 OCR）
+- `scripts\test_cache_versioning.py` — 缓存必须匹配 OCR 引擎/模型/DPI/parser 版本（无 OCR）
+- `scripts\test_privacy_audit.py` — 文档与注释敏感数据/实测数字/README 抽象度检查
+- `scripts\generate_orientation_tests.py` — 从现有合成底图生成 26 个旋转/倾斜/EXIF/混合方向用例（脱敏）
+- `tests\orientation\manifest.json` — 方向测试清单（transform、expected_case、sha256）
+- `scripts\test_orientation_recovery.py` — 自动旋转/去斜恢复回归（需模型）
 - `logs\tests\` — run_tests.py 的结果（case_*.json、report.json）
 
 ## 步骤
@@ -30,7 +38,7 @@ $w  = '<repo>'
 # 2. 元数据覆盖、哈希、stamp_logs 与透明/遮挡对照校验（不加载 OCR）
 & $py "$w\scripts\run_tests.py" --metadata-only
 
-# 3. 全量 OCR 断言（154 个；约 11 分钟）
+# 3. 全量 OCR 断言（154 个）
 & $py "$w\scripts\run_tests.py"
 
 # 4. 选定类型或单个 case（id 子串）
@@ -45,6 +53,24 @@ $w  = '<repo>'
 
 # 7. 表头分列坐标表（额外数值列 + 复合点号）解析回归
 & $py "$w\scripts\test_flexible_xy_table_parser.py"
+
+# 8. OCR 执行层契约（Apache-2.0 模型清单 + RapidOCRLite 适配 + meta 字段）
+& $py "$w\scripts\test_ocr_engine_contract.py"
+
+# 9. 2x LANCZOS 自动放大重试（合成降采样图）
+& $py "$w\scripts\test_upscale_recovery.py"
+
+# 10. 小数点丢失修复与误修正边界
+& $py "$w\scripts\test_decimal_repair.py"
+
+# 11. 缓存版本契约
+& $py "$w\scripts\test_cache_versioning.py"
+
+# 12. 脱敏防回归
+& $py "$w\scripts\test_privacy_audit.py"
+
+# 13. 旋转/倾斜/EXIF/混合方向恢复（26 个合成 case）
+& $py "$w\scripts\test_orientation_recovery.py"
 ```
 
 run_tests.py 使用 scripts\test-config.json（路径按本机环境填写；运行时/模型只读），outputDir/logDir 指向 `<repo>\logs\tests`。它直接加载 scripts\proxy.py（源码），不走 WorkBuddy 已安装副本。
@@ -68,7 +94,7 @@ run_tests.py 使用 scripts\test-config.json（路径按本机环境填写；运
 - 所有坐标、名称、面积、印章都是合成脱敏数据
 - 每个宗地 6 个点；table 使用《坐标转换成果表（合成测试）》列，map 在拐点旁写 点号 X=... Y=...（多宗地前缀 A/B）
 - aux_table 使用《测站成果表（合成测试）》：首列 测站、X (m)/Y (m) 表头 + 新测站高程 + 施工A (m)/B (m) + 备注；点号 P-01、Q-03-A 等；A 列值与 X 同量级，B 列值与 Y 同量级，专门覆盖额外信息干扰
-- area_table 使用《地块面积及界址点坐标成果表（合成测试）》：点号 | 距离 | 纵坐标 | 横坐标 | 备注；距离数值位于点行之间的交错行；纵坐标→X、横坐标→Y；末点 T204 故意绘制为 7204 模拟 OCR 前缀丢失并期望回正
+- area_table 使用《地块面积及界址点坐标成果表（合成测试）》：点号 | 距离 | 纵坐标 | 横坐标 | 备注；距离数值位于点行之间的交错行；纵坐标→X、横坐标→Y；含合成的点号前缀丢失并期望回正
 - 跨 2 页为 3+3 点，跨 3 页为 2+2+2 点
 - 原 140 矩阵的 none 是最基础 28 个；其余 4 个带章组与对应 none 使用相同底稿/坐标期望；新增的 aux_table 7 个与 area_table 7 个均不带章
 
@@ -90,25 +116,27 @@ run_tests.py 默认校验：
 - 逐宗地：point_count、point_ids、point_orders、pages、page_roles、area_m2（容差0.02）、source
 - 逐点：order、point_id、x、y、page（坐标容差0.0005）；table 还校验 converted_x/converted_y
 - aux_table：source 必须为 boundary_table、无 converted_x/y、review_state 必须为 ready；期望点取干扰列旁边的真实 X/Y 列
-- area_table：同 aux 结构断言；按 纵坐标→X、横坐标→Y 取值，距离列的数值参与行几何但不进入 X/Y；T204 的 OCR 破坏标签 7204 必须恢复成功
-- page_index 的 parcel_ids/roles；meta.ocr_pipeline == image_ocr
+- area_table：同 aux 结构断言；按 纵坐标→X、横坐标→Y 取值，距离列的数值参与行几何但不进入 X/Y；被 OCR 破坏的合成点号标签必须恢复成功
+- page_index 的 parcel_ids/roles；meta.ocr_pipeline == image_ocr；meta.ocr_engine == 'RapidOCRLite'；meta.ocr_version == 'PP-OCRv6'；全部 raw_items[].source == 'ocr_v6'
 
-## 参考结果（2026-12-22 全量）
+## 回归结果
 
-- **141/154 通过**：none 42/42（含 aux_table 7/7、area_table 7/7）；red_overlap 19/28；gray_overlap 24/28；red_translucent 28/28；gray_translucent 28/28
-- 新增 7 个 aux_table 与 7 个 area_table 干扰 case 全部通过
-- 56 个透明度印章 case 全部通过（56/56）
-- 原有 13 个失败保持不变，全部来自旧遮挡组（红章表格7、灰章表格4、红章地图2）。这些 case 用于暴露/验证错误处理与印章鲁棒性缺口，不修改期望来让它们通过
-- 通过案例全部 review_state=ready；13 失败中6个被启发式标记 blocking issue，7个是看似合法但读错/漏位的静默错误（仍待用户复核）
-- 全量 664.1s（2026-12-22，8 核 CPU、200DPI；含进程/模型初始化）；按坐标样式：table 59/70、map 68/70、aux_table 7/7、area_table 7/7
+- 全量回归结果写入构建期 `logs\tests\report.json`（不入发行包）；每次运行以该报告为准。
+- 1.1.0 的 OCR 层切换后，全量结果整体优于 1.0.3 基线；剩余失败集中在红章遮挡下的数字缺失/错位，需用户复核，不修改测试期望。
+- 全量运行校验 `meta.ocr_engine == RapidOCRLite`、`meta.ocr_version == PP-OCRv6` 与所有 `raw_items[].source == ocr_v6`。
+- 候选模型选型只按同一测试矩阵比较准确率与资源占用；不在文档中记录实机耗时、通过率和体积。
+
+## OCR 执行层契约（2026-12-23，1.1.0）
+
+- `scripts/test_ocr_engine_contract.py` 验证：ocr_models 只列 PP-OCRv6 Apache-2.0 det/rec/dict 三件、拒绝 PP-OCRv5 旧名、manifest 无 lite；test-config 的 modelDir 下三文件大小/SHA-256；伪造 RapidOCROutput(txts/scores/boxes) 经 `_extract_ocr_path` → `_ocr_items` 得到 ocr_v6 raw item；`_finalize` 的 meta 含 RapidOCRLite / 5.0.0a18 / PP-OCRv6 / small / parser_version imageocr-7。
 
 ## 复核层回归
 
-test_review_workflow.py 读取 logs\tests\ 下的 case 与 correction_demo_patch.json，断言：
+test_review_workflow.py 从 logs\tests\ 的当前 ready 结果出发，去掉 A4 点并加入 blocking `table_row_unreadable` issue（模拟复核缺口），写出 logs\tests\correction_demo_patch.json 并断言：
 
 - needs_correction 状态和 blocking issue 可见
 - 用用户提供的补丁 add_point A4 后 revision=1、issue resolved、review_state=ready、面积/点序/期望通过、review_token 变化、原结果未被修改
-- 对应日志留在 results/correction_demo_*.json 与 logs\tests\report*.json
+- 原 case 文件不变（hash 一致）；补丁文件为 logs\tests\correction_demo_patch.json
 
 ## 日志
 
@@ -127,4 +155,17 @@ test_review_workflow.py 读取 logs\tests\ 下的 case 与 correction_demo_patch
 
 ## 地块面积及界址点坐标成果表干扰矩阵（2026-12-22）
 
-`generate_tests.py` 新增 7 个 `coordinate_style=area_table` 的 single、无章 case：PDF native/raster × span1/2/3 + image span1。表头为 `点号 | 距离 | 纵坐标 | 横坐标 | 备注`，`距离`数值位于点行之间的交错行；`纵坐标`按测绘约定映射 X（北）、`横坐标`映射 Y（东）。数据包含 `T204` 被绘成 `7204` 的 OCR 前缀丢失，期望被恢复。7 例全部通过。匿名化回归显示，低点级置信度会触发原有 2× 放大重试并纠正误读，最终 0 issue、review_state=ready。
+`generate_tests.py` 新增 7 个 `coordinate_style=area_table` 的 single、无章 case：PDF native/raster × span1/2/3 + image span1。表头为 `点号 | 距离 | 纵坐标 | 横坐标 | 备注`，`距离`数值位于点行之间的交错行；`纵坐标`按测绘约定映射 X（北）、`横坐标`映射 Y（东）。数据包含合成的点号前缀丢失，期望被恢复。匿名化回归显示，低点级置信度会触发原有放大重试并纠正误读。
+
+## 1.1.0 复核补充回归
+
+- `test_upscale_recovery.py`：把合成测试图缩小一半后用 LANCZOS 放大路径触发 2× 重试，断言 attempted、factor=2、used、review_state=ready、6 点；这是 154 case 矩阵不会触发的分支。
+- `test_decimal_repair.py`：断言丢小数点值被修复，同时合法整数边界值（缩放后不在同轴观测区间）不被误改。
+- `test_cache_versioning.py`：旧 1.0.x 无 ocr_engine 元数据、旧 parser_VERSION、模型/DPI/引擎版本不一致均不命中缓存。
+- `test_privacy_audit.py`：检查文档≤200行、无本机路径/用户名、无实测数字，README 无型号与数字；扫描 tracked 非测试文件。
+
+## 方向/倾斜恢复回归（2026-12-23）
+
+- `generate_orientation_tests.py` 只从既有合成底图生成 26 个脱敏案例：90/180/270°旋转 3 个、±5～±30°倾斜 8 个、EXIF Orientation 3/6/8 3 个、EXIF+倾斜 1 个、PDF 内容旋转 3 个、PDF 倾斜 2 个、旋转+倾斜组合 2 个、PDF `/Rotate` 元数据 3 个、4 页混合旋转 1 个。
+- `test_orientation_recovery.py` 对每例运行同一条 `_process_image`/`_process_pdf` 入口并复用 `run_tests.check_case`：断言坐标/宗地/页结构、review_state=ready、图像 `meta.orientation` 的 rotation/skew/exif 与 PDF 的逐页 orientation 记录。
+- 规则：EXIF 先归一；常规 OCR（含 2× 放大）仍未 ready 时，图/页依次试 90/180/270 旋转；仍未 ready 才用投影估计 ±30° 去斜并裁白边；分数最高者采用。大角度透视、镜面、强反光/严重模糊不做自动改数，仍走 issue 人工确认。

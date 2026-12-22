@@ -36,13 +36,9 @@ def _cfg_path(key, default_path):
 INSTALL_ROOT = _cfg_path('installRoot', _BASE_FALLBACK)
 OUTPUT_DIR = _cfg_path('outputDir', INSTALL_ROOT / 'objects')
 LOG_DIR = _cfg_path('logDir', INSTALL_ROOT / 'logs')
-MODEL_DIR = _cfg_path('modelDir', INSTALL_ROOT / 'models' / 'paddlex')
+MODEL_DIR = _cfg_path('modelDir', INSTALL_ROOT / 'models' / 'ppocrv6')
 for _d in (OUTPUT_DIR, LOG_DIR, MODEL_DIR):
     _d.mkdir(parents=True, exist_ok=True)
-
-# Apply the configured model source/cache in this process only, before Paddle imports.
-os.environ.setdefault('PADDLE_PDX_MODEL_SOURCE', str(RUNTIME_CONFIG.get('modelSource') or 'BOS'))
-os.environ.setdefault('PADDLE_PDX_CACHE_HOME', str(MODEL_DIR))
 
 import base64
 import hashlib
@@ -71,14 +67,21 @@ logger.propagate = False
 
 CPU_THREADS = max(1, int(RUNTIME_CONFIG.get('cpuThreads') or psutil.cpu_count(logical=False) or os.cpu_count() or 4))
 OCR_DPI = int(RUNTIME_CONFIG.get('ocrDpi') or 200)
-OCR_VERSION = str(RUNTIME_CONFIG.get('ocrVersion') or 'PP-OCRv5')
-OCR_DET_MODEL = str(RUNTIME_CONFIG.get('ocrDetModel') or 'PP-OCRv5_mobile_det')
-OCR_REC_MODEL = str(RUNTIME_CONFIG.get('ocrRecModel') or 'PP-OCRv5_mobile_rec')
+OCR_VERSION = str(RUNTIME_CONFIG.get('ocrVersion') or 'PP-OCRv6')
+OCR_DET_MODEL = str(RUNTIME_CONFIG.get('ocrDetModel') or 'PP-OCRv6_det_small')
+OCR_REC_MODEL = str(RUNTIME_CONFIG.get('ocrRecModel') or 'PP-OCRv6_rec_small')
 OCR_DET_LIMIT_SIDE_LEN = int(RUNTIME_CONFIG.get('ocrDetLimitSideLen') or 960)
 OCR_DET_LIMIT_TYPE = str(RUNTIME_CONFIG.get('ocrDetLimitType') or 'max')
 OCR_REC_BATCH_SIZE = int(RUNTIME_CONFIG.get('ocrRecBatchSize') or 16)
 IMAGE_PIPELINE = 'image_ocr'
 ENGINE_NAME = 'xyocr-internal'
+from ocr_contract import OCR_ENGINE_NAME, PARSER_VERSION
+from ocr_orientation import estimate_skew_angle, normalize_exif, rotate_and_trim
+try:
+    from importlib.metadata import version as _distribution_version
+    OCR_ENGINE_VERSION = _distribution_version('rapidocrlite')
+except Exception:
+    OCR_ENGINE_VERSION = None
 _OCR_ENGINE = None
 _OCR_LOCK = threading.Lock()
 
@@ -94,24 +97,31 @@ def get_ocr_engine():
     if _OCR_ENGINE is None:
         with _OCR_LOCK:
             if _OCR_ENGINE is None:
-                from paddleocr import PaddleOCR
                 t0 = time.time()
-                logger.info('ENGINE_INIT name=PaddleOCR ocr_version=%s det=%s rec=%s det_limit=%s/%s rec_batch=%s device=cpu enable_mkldnn=True cpu_threads=%d', OCR_VERSION, OCR_DET_MODEL, OCR_REC_MODEL, OCR_DET_LIMIT_TYPE, OCR_DET_LIMIT_SIDE_LEN, OCR_REC_BATCH_SIZE, CPU_THREADS)
-                _OCR_ENGINE = PaddleOCR(
-                    lang='ch', ocr_version=OCR_VERSION,
-                    text_detection_model_name=OCR_DET_MODEL,
-                    text_recognition_model_name=OCR_REC_MODEL,
-                    text_det_limit_side_len=OCR_DET_LIMIT_SIDE_LEN,
-                    text_det_limit_type=OCR_DET_LIMIT_TYPE,
-                    text_recognition_batch_size=OCR_REC_BATCH_SIZE,
-                    use_doc_orientation_classify=False,
-                    use_doc_unwarping=False,
-                    use_textline_orientation=False,
-                    enable_mkldnn=True,
-                    cpu_threads=CPU_THREADS,
-                    device='cpu',
-                )
-                logger.info('ENGINE_READY name=PaddleOCR seconds=%.2f rss_mb=%s', time.time() - t0, _rss_mb())
+                from ocr_models import ensure_models
+                model_files = ensure_models(MODEL_DIR, OCR_DET_MODEL, OCR_REC_MODEL,
+                                            log=lambda message: logger.info('%s', message))
+                paths = {item['kind']: item['path'] for item in model_files}
+                # Native RapidOCRLite tuning: its persistent SIMD pool reads
+                # PPOCR_BENCH_THREADS; Global.use_cls=False avoids the extra
+                # orientation model and PP-OCR_REC_FAST=0 keeps exact mode.
+                os.environ['PPOCR_BENCH_THREADS'] = str(CPU_THREADS)
+                os.environ['PPOCR_USE_CLS'] = '0'
+                os.environ['PPOCR_REC_FAST'] = '0'
+                from rapidocr import RapidOCR, __version__ as rapidocr_version
+                logger.info('ENGINE_INIT name=RapidOCRLite version=%s ocr_version=%s det=%s rec=%s det_limit=%s/%s rec_batch=%s cpu_threads=%d', rapidocr_version, OCR_VERSION, OCR_DET_MODEL, OCR_REC_MODEL, OCR_DET_LIMIT_TYPE, OCR_DET_LIMIT_SIDE_LEN, OCR_REC_BATCH_SIZE, CPU_THREADS)
+                _OCR_ENGINE = RapidOCR(params={
+                    'Det.model_path': paths['det'],
+                    'Rec.model_path': paths['rec'],
+                    'Rec.rec_keys_path': paths['dict'],
+                    'Global.use_cls': False,
+                    'Global.log_level': 'warning',
+                    'Det.limit_side_len': OCR_DET_LIMIT_SIDE_LEN,
+                    'Det.limit_type': OCR_DET_LIMIT_TYPE,
+                    'Rec.rec_batch_num': OCR_REC_BATCH_SIZE,
+                    'Rec.fast_mode': False,
+                })
+                logger.info('ENGINE_READY name=RapidOCRLite seconds=%.2f rss_mb=%s', time.time() - t0, _rss_mb())
     return _OCR_ENGINE
 
 
@@ -206,12 +216,20 @@ def _ocr_items(fields, page_no, source, component):
 
 
 def _render_page(page, dpi):
-    import pymupdf as fitz
     fd, name = tempfile.mkstemp(prefix='xyocr_render_', suffix='.png', dir=str(OUTPUT_DIR))
     os.close(fd)
-    pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csRGB, alpha=False)
-    pix.save(name)
-    return Path(name), int(pix.width), int(pix.height)
+    bitmap = page.render(scale=float(dpi) / 72.0)
+    try:
+        image = bitmap.to_pil()
+        try:
+            if image.mode != 'RGB': image = image.convert('RGB')
+            image.save(name, format='PNG')
+            width, height = image.size
+        finally:
+            image.close()
+    finally:
+        bitmap.close()
+    return Path(name), int(width), int(height)
 
 
 def _cleanup(path):
@@ -221,11 +239,24 @@ def _cleanup(path):
         pass
 
 
-def _extract_ocr_path(path, page_no, source='ocr_v5', component='ocr'):
-    res = get_ocr_engine().predict(str(path))
-    if not res:
+def _extract_ocr_path(path, page_no, source='ocr_v6', component='ocr'):
+    res = get_ocr_engine()(str(path))
+    if res is None:
         return []
-    return _ocr_items(res[0], page_no, source, component)
+    txts = getattr(res, 'txts', None)
+    if not txts:
+        return []
+    raw_boxes = getattr(res, 'boxes', None)
+    polys = []
+    if raw_boxes is not None:
+        for box in raw_boxes:
+            polys.append(box.tolist() if hasattr(box, 'tolist') else box)
+    fields = {
+        'rec_texts': list(txts),
+        'rec_scores': list(getattr(res, 'scores', None) or ()),
+        'rec_polys': polys,
+    }
+    return _ocr_items(fields, page_no, source, component)
 
 
 # Coordinate patterns operate on NFKC-normalized text; raw_text is never modified.
@@ -289,16 +320,16 @@ def _table_seq_value(text):
 
 def _table_decimal(text):
     s = re.sub(r'\s+', '', unicodedata.normalize('NFKC', str(text)))
-    # OCR occasionally reads the decimal point as a comma (34530843,06).
+    # OCR occasionally reads the decimal point as a comma.
     if re.fullmatch(r'[+-]?\d+,\d+', s): s = s.replace(',', '.')
     else: s = s.replace(',', '')
     if re.fullmatch(r'[+-]?\d+(?:\.\d+)?', s) and '.' in s: return s
     # OCR digit/letter confusion probe: only for a dense numeric cell, before
-    # the partial-substring recovery (so 34O3O4.77 does not become 4.77).
+    # the partial-substring recovery, so a bad token is not truncated to a suffix.
     if '.' in s and sum(ch.isdigit() for ch in s) >= 3:
         fixed = s.translate(str.maketrans({'O': '0', 'o': '0', 'D': '0', 'Q': '0', 'I': '1', 'l': '1', '|': '1', 'S': '5', 's': '5', 'B': '8', 'Z': '2', 'z': '2'}))
         if fixed != s and re.fullmatch(r'[+-]?\d+(?:\.\d+)?', fixed): return fixed
-    # OCR may glue a stamp glyph to a numeric table cell (for example 103730.769章).
+    # OCR may glue a stamp glyph to a numeric table cell.
     # Recover only when the cell contains exactly one decimal-number token.
     cand = [x for x in re.findall(r'[+-]?\d+(?:\.\d+)?', s) if '.' in x]
     if len(cand) == 1: return cand[0]
@@ -478,8 +509,8 @@ def _merge_conversion_parcels(groups):
 
 
 def _process_pdf(data, filename, t_start, selected_pages=None):
-    import pymupdf as fitz
-    doc = fitz.open(stream=data, filetype='pdf')
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(data)
     rendered = []
     try:
         total = len(doc)
@@ -496,10 +527,14 @@ def _process_pdf(data, filename, t_start, selected_pages=None):
         # Single image-OCR pipeline: render every selected PDF page to an as-is raster FIRST.
         # No vector/native-text/structure routing: PDF pages and screenshots both go through OCR on images.
         render_t0 = time.perf_counter()
-        for i, page in enumerate(doc):
+        for i in range(total):
             if selected_set is not None and i not in selected_set:
                 continue
-            png, w, h = _render_page(page, OCR_DPI)
+            page = doc[i]
+            try:
+                png, w, h = _render_page(page, OCR_DPI)
+            finally:
+                page.close()
             rendered.append((i, png, w, h))
             logger.info('IMAGE_RENDER page=%d/%d dpi=%d width=%d height=%d', i, total - 1, OCR_DPI, w, h)
         render_ms = int(round((time.perf_counter() - render_t0) * 1000))
@@ -523,6 +558,10 @@ def _process_pdf(data, filename, t_start, selected_pages=None):
             logger.info('IMAGE_OCR page=%d/%d items=%d seconds=%.2f', i, total - 1, len(raw), time.perf_counter() - pt0)
         ocr_ms = int(round((time.perf_counter() - ocr_t0) * 1000))
         result = _finalize(raw_items, pages_meta, total, filename, 'pdf', t_start, pre_issues=page_issues)
+        try:
+            result = _recover_pdf_orientations(rendered, result, raw_items, pages_meta, filename, total, t_start, page_issues)
+        except Exception as exc:
+            logger.warning('ORIENTATION_PDF_RECOVERY_FAILED %s: %s', type(exc).__name__, str(exc)[:200])
         result.setdefault('meta', {})['render_ms'] = render_ms
         result['meta']['ocr_ms'] = ocr_ms
         if selected_set is not None:
@@ -544,8 +583,53 @@ def _image_size(data):
         return None, None
 
 
+def _img_quality(res, items):
+    cf = [float(it.get('confidence')) for it in items if isinstance(it.get('confidence'), (int, float))]
+    mean_cf = sum(cf) / len(cf) if cf else 0.0
+    st = res.get('review_state') or {}
+    rank = {'ready': 2, 'needs_review': 1, 'needs_correction': 0}.get(st.get('status'), 0)
+    pt_cf = [float(p.get('confidence')) for p in (res.get('points') or []) if isinstance(p.get('confidence'), (int, float))]
+    min_pt_cf = min(pt_cf) if pt_cf else 0.0
+    return (rank, -int(st.get('blocking_open_count') or 0), mean_cf, min_pt_cf)
+
+
+def _orientation_score(res, items):
+    rank, neg_block, mean_cf, min_pt_cf = _img_quality(res, items)
+    return (1 if rank == 2 else 0, mean_cf, len(res.get('points') or []), rank, neg_block, min_pt_cf)
+
+
+def _extract_ocr_pil(image, page_no):
+    fd, name = tempfile.mkstemp(prefix='xyocr_orient_', suffix='.png', dir=str(OUTPUT_DIR))
+    os.close(fd)
+    try:
+        image.save(name, format='PNG')
+        return _extract_ocr_path(name, page_no)
+    finally:
+        _cleanup(name)
+
+
+def _quarter_turn(image, angle):
+    from PIL import Image
+    table = {90: Image.Transpose.ROTATE_90, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_270}
+    return image.transpose(table[angle])
+
+
 def _process_image(data, filename, mime, t_start):
-    width, height = _image_size(data)
+    image = None
+    exif_orientation = 1
+    try:
+        from PIL import Image as _PILOpenImage
+        image = _PILOpenImage.open(io.BytesIO(data))
+        image.load()
+        image, exif_orientation = normalize_exif(image)
+        if image.mode not in ('RGB', 'RGBA', 'L'): image = image.convert('RGB')
+        width, height = image.size
+        if exif_orientation != 1:
+            buf = io.BytesIO(); image.save(buf, format='PNG'); data = buf.getvalue()
+    except Exception:
+        image = None
+        exif_orientation = 1
+        width, height = _image_size(data)
     ext = {
         'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg',
         'image/webp': '.webp', 'image/bmp': '.bmp', 'image/tiff': '.tif',
@@ -555,6 +639,7 @@ def _process_image(data, filename, mime, t_start):
         elif data[:3] == b'\xff\xd8\xff': ext = '.jpg'
         elif data[:6] in (b'GIF87a', b'GIF89a'): ext = '.gif'
         else: ext = '.png'
+    if exif_orientation != 1: ext = '.png'
     fd, name = tempfile.mkstemp(prefix='xyocr_input_', suffix=ext, dir=str(OUTPUT_DIR))
     os.close(fd)
     page_issues = []; ocr_error = None
@@ -577,14 +662,6 @@ def _process_image(data, filename, mime, t_start):
     result.setdefault('meta', {})['ocr_ms'] = ocr_ms
     # If the first screenshot OCR looks weak (blocking issue or low mean
     # confidence), retry once after a 2x LANCZOS upscale. Keep the better result.
-    def _img_quality(res, items):
-        cf = [float(it.get('confidence')) for it in items if isinstance(it.get('confidence'), (int, float))]
-        mean_cf = sum(cf) / len(cf) if cf else 0.0
-        st = res.get('review_state') or {}
-        rank = {'ready': 2, 'needs_review': 1, 'needs_correction': 0}.get(st.get('status'), 0)
-        pt_cf = [float(p.get('confidence')) for p in (res.get('points') or []) if isinstance(p.get('confidence'), (int, float))]
-        min_pt_cf = min(pt_cf) if pt_cf else 0.0
-        return (rank, -int(st.get('blocking_open_count') or 0), mean_cf, min_pt_cf)
     first_quality = _img_quality(result, raw)
     first_conf = first_quality[2]
     first_min_conf = first_quality[3]
@@ -638,7 +715,176 @@ def _process_image(data, filename, mime, t_start):
             logger.info('BLUR_UPSCALE %s', info)
         except Exception as exc:
             logger.warning('BLUR_UPSCALE_FAILED %s: %s', type(exc).__name__, str(exc)[:200])
+    # Auto-recover page orientation after the ordinary pass (and upscale retry):
+    # first try the three right-angle rotations, then a projection-based deskew.
+    if (result.get('review_state') or {}).get('status') != 'ready' and image is not None:
+        ori_t0 = time.perf_counter()
+        try:
+            base_im = image
+            prev_ocr_ms = int((result.get('meta') or {}).get('ocr_ms') or 0)
+            prev_upscale = (result.get('meta') or {}).get('upscale')
+            best = {'score': _orientation_score(result, raw), 'result': result, 'raw': raw,
+                    'image': base_im, 'rotation': 0, 'skew': 0.0}
+            attempts = []
+            for deg in (90, 180, 270):
+                if best['score'][0]:
+                    break
+                try:
+                    rot = _quarter_turn(base_im, deg)
+                    raw2 = _extract_ocr_pil(rot, 0)
+                    pm2 = [{'page': 0, 'label': 'IMAGE_OCR', 'route': 'image_ocr', 'pipeline': 'image_ocr', 'points_count': 0,
+                            'render': {'width': rot.width, 'height': rot.height, 'source': 'input_image', 'orientation_rotation': deg}}]
+                    res2 = _finalize(raw2, pm2, 1, filename, 'image', t_start)
+                    sc2 = _orientation_score(res2, raw2)
+                    attempts.append({'kind': 'rotation', 'angle_ccw_deg': deg,
+                                     'status': (res2.get('review_state') or {}).get('status'),
+                                     'points': len(res2.get('points') or []), 'confidence': round(sc2[1], 4)})
+                    if sc2 > best['score']:
+                        best = {'score': sc2, 'result': res2, 'raw': raw2, 'image': rot, 'rotation': deg, 'skew': 0.0}
+                except Exception as exc:
+                    logger.warning('ORIENTATION_ROTATION_FAILED angle=%s %s: %s', deg, type(exc).__name__, str(exc)[:200])
+            if best['score'][0] == 0:
+                angle = estimate_skew_angle(best['image'])
+                if abs(angle) >= 0.5:
+                    try:
+                        deskewed = rotate_and_trim(best['image'], angle)
+                        raw3 = _extract_ocr_pil(deskewed, 0)
+                        pm3 = [{'page': 0, 'label': 'IMAGE_OCR', 'route': 'image_ocr', 'pipeline': 'image_ocr', 'points_count': 0,
+                                'render': {'width': deskewed.width, 'height': deskewed.height, 'source': 'input_image', 'orientation_skew': angle}}]
+                        res3 = _finalize(raw3, pm3, 1, filename, 'image', t_start)
+                        sc3 = _orientation_score(res3, raw3)
+                        attempts.append({'kind': 'skew', 'angle_ccw_deg': round(float(angle), 2),
+                                         'status': (res3.get('review_state') or {}).get('status'),
+                                         'points': len(res3.get('points') or []), 'confidence': round(sc3[1], 4)})
+                        if sc3 > best['score']:
+                            best = {'score': sc3, 'result': res3, 'raw': raw3, 'image': deskewed,
+                                    'rotation': best['rotation'], 'skew': float(angle)}
+                    except Exception as exc:
+                        logger.warning('ORIENTATION_SKEW_FAILED angle=%s %s: %s', angle, type(exc).__name__, str(exc)[:200])
+            used = best['result'] is not result
+            orientation_ms = int(round((time.perf_counter() - ori_t0) * 1000))
+            if used:
+                result = best['result']
+                result.setdefault('meta', {})['ocr_ms'] = prev_ocr_ms + orientation_ms
+                if prev_upscale is not None:
+                    result['meta'].setdefault('upscale', prev_upscale)
+            result.setdefault('meta', {})['orientation_ms'] = orientation_ms
+            info = {'attempted': True, 'used': bool(used), 'exif_orientation': exif_orientation,
+                    'rotation_ccw_deg': int(best['rotation']) if used else 0,
+                    'skew_ccw_deg': round(float(best['skew']), 2) if used else 0.0,
+                    'attempts': attempts}
+            result['meta']['orientation'] = info
+            logger.info('ORIENTATION_RECOVERY %s', info)
+        except Exception as exc:
+            logger.warning('ORIENTATION_RECOVERY_FAILED %s: %s', type(exc).__name__, str(exc)[:200])
+    elif exif_orientation != 1:
+        result.setdefault('meta', {})['orientation'] = {'attempted': False, 'used': False,
+                                                        'exif_orientation': exif_orientation,
+                                                        'rotation_ccw_deg': 0, 'skew_ccw_deg': 0.0,
+                                                        'attempts': []}
     return result
+
+
+def _pdf_page_probe(raw_items, page_no, width, height, total, filename, t_start):
+    pm = {'page': page_no, 'label': 'IMAGE_OCR', 'route': 'image_ocr', 'pipeline': 'image_ocr',
+          'points_count': 0, 'render': {'dpi': OCR_DPI, 'width': width, 'height': height}}
+    return _finalize(list(raw_items), [pm], total, filename, 'pdf', t_start)
+
+
+def _recover_pdf_orientations(rendered, result, raw_items, pages_meta, filename, total, t_start, page_issues):
+    """Retry only weak PDF pages after right-angle rotation or small skew correction."""
+    from PIL import Image
+    started = time.perf_counter()
+    if (result.get('review_state') or {}).get('status') == 'ready':
+        return result
+    raw_by_page = {}
+    for it in raw_items:
+        raw_by_page.setdefault(it.get('page', 0), []).append(it)
+    blocking_pages = {it.get('page') for it in (result.get('issues') or []) if it.get('blocking') and it.get('page') is not None}
+    records = []
+    changed = False
+    for i, png, w, h in rendered:
+        page_meta = next((p for p in pages_meta if p.get('page') == i), None)
+        if page_meta is None:
+            continue
+        suspect = i in blocking_pages or (int(page_meta.get('points_count') or 0) == 0 and raw_by_page.get(i))
+        if not suspect:
+            continue
+        try:
+            im = Image.open(png); im.load(); im = im.convert('RGB')
+        except Exception:
+            continue
+        old_raw = raw_by_page.get(i, [])
+        try:
+            base_res = _pdf_page_probe(old_raw, i, w, h, total, filename, t_start)
+            best = {'score': _orientation_score(base_res, old_raw), 'raw': old_raw, 'image': im, 'rotation': 0, 'skew': 0.0}
+            attempts = []
+            for deg in (90, 180, 270):
+                try:
+                    rot = _quarter_turn(im, deg)
+                    raw2 = _extract_ocr_pil(rot, i)
+                    res2 = _pdf_page_probe(raw2, i, rot.width, rot.height, total, filename, t_start)
+                    sc2 = _orientation_score(res2, raw2)
+                    attempts.append({'kind': 'rotation', 'angle_ccw_deg': deg,
+                                     'status': (res2.get('review_state') or {}).get('status'),
+                                     'points': len(res2.get('points') or []), 'confidence': round(sc2[1], 4)})
+                    if sc2 > best['score']:
+                        best = {'score': sc2, 'raw': raw2, 'image': rot, 'rotation': deg, 'skew': 0.0}
+                    if sc2[0]:
+                        break
+                except Exception as exc:
+                    logger.warning('ORIENTATION_ROTATION_FAILED page=%s angle=%s %s: %s', i, deg, type(exc).__name__, str(exc)[:200])
+            if best['score'][0] == 0:
+                angle = estimate_skew_angle(best['image'])
+                if abs(angle) >= 0.5:
+                    try:
+                        deskewed = rotate_and_trim(best['image'], angle)
+                        raw3 = _extract_ocr_pil(deskewed, i)
+                        res3 = _pdf_page_probe(raw3, i, deskewed.width, deskewed.height, total, filename, t_start)
+                        sc3 = _orientation_score(res3, raw3)
+                        attempts.append({'kind': 'skew', 'angle_ccw_deg': round(float(angle), 2),
+                                         'status': (res3.get('review_state') or {}).get('status'),
+                                         'points': len(res3.get('points') or []), 'confidence': round(sc3[1], 4)})
+                        if sc3 > best['score']:
+                            best = {'score': sc3, 'raw': raw3, 'image': deskewed,
+                                    'rotation': best['rotation'], 'skew': float(angle)}
+                    except Exception as exc:
+                        logger.warning('ORIENTATION_SKEW_FAILED page=%s angle=%s %s: %s', i, angle, type(exc).__name__, str(exc)[:200])
+            used = best['raw'] is not old_raw
+            if used:
+                raw_by_page[i] = best['raw']
+                changed = True
+            records.append({'page': i, 'attempted': True, 'used': bool(used),
+                            'rotation_ccw_deg': int(best['rotation']) if used else 0,
+                            'skew_ccw_deg': round(float(best['skew']), 2) if used else 0.0,
+                            'attempts': attempts})
+        except Exception as exc:
+            logger.warning('ORIENTATION_PAGE_FAILED page=%s %s: %s', i, type(exc).__name__, str(exc)[:200])
+    orientation_ms = int(round((time.perf_counter() - started) * 1000))
+    if not changed:
+        if records:
+            result.setdefault('meta', {})['orientation_pages'] = records
+            result['meta']['orientation_ms'] = orientation_ms
+        return result
+    new_raw = []
+    for i, _png, _w, _h in rendered:
+        new_raw.extend(raw_by_page.get(i, []))
+    old_by_page = {p.get('page'): p for p in (result.get('pages') or [])}
+    new_pages = [{'page': i, 'label': 'IMAGE_OCR', 'route': 'image_ocr', 'pipeline': 'image_ocr', 'points_count': 0,
+                  'render': {'dpi': OCR_DPI, 'width': w, 'height': h}} for i, _png, w, h in rendered]
+    for p in new_pages:
+        oldp = old_by_page.get(p['page']) or {}
+        if oldp.get('ocr_error'):
+            p['ocr_error'] = oldp['ocr_error']
+    new_result = _finalize(new_raw, new_pages, total, filename, 'pdf', t_start, pre_issues=page_issues)
+    by_page = {r['page']: r for r in records}
+    for p in new_pages:
+        if p['page'] in by_page:
+            p['orientation'] = by_page[p['page']]
+    new_result['meta']['orientation_pages'] = records
+    new_result['meta']['orientation_ms'] = orientation_ms
+    logger.info('ORIENTATION_PDF_RECOVERY pages=%s', [r['page'] for r in records])
+    return new_result
 
 
 def _extract_boundary_table_parcels(raw_items, issues=None):
@@ -720,7 +966,7 @@ def _extract_boundary_table_parcels(raw_items, issues=None):
         cand.sort(key=lambda q: q[0])
         # Recover a dropped/unreadable alphabetic id prefix only when replacing
         # its equal-width leading digit yields a consecutive suffix after the
-        # preceding simple id in the same column (T205 -> 7204 -> T204).
+        # preceding simple id in the same column.
         repaired = []
         prev_simple = ''
         for cy, pid, it in cand:
@@ -944,6 +1190,7 @@ def _extract_map_annotation_parcels(raw_items, issues=None):
     parcels = []
     for prefix in sorted(buckets):
         rows = sorted(buckets[prefix], key=lambda r: (r['_seq'], r['page']))
+        _repair_map_decimal_loss(rows)
         seqs = sorted({r['_seq'] for r in rows})
         for r in rows: r.pop('_seq', None)
         rows, adjacent, closing = _dedupe_parcel_rows(rows)
@@ -966,6 +1213,44 @@ def _extract_map_annotation_parcels(raw_items, issues=None):
                         'duplicates_removed': dd['total'], 'dedupe_counts': dd})
         logger.info('MAP_PARCEL name=%s points=%d pages=%s dedupe=%s', '宗地' + prefix, len(rows), pages, dd)
     return parcels
+
+
+def _repair_map_decimal_loss(rows):
+    """Conservatively repair a decimal point dropped by OCR on map labels.
+
+    Only an integer-looking axis value with more digits than the median
+    integer-digit count of the other rows on the same axis is scaled down
+    by a power of ten. The scaled value must also fall inside the observed
+    range of that axis, which rejects boundary-digit false positives. Values
+    that already carry decimals are left untouched.
+    """
+    fixed = 0
+    for axis in ('x', 'y'):
+        decimal_rows = [r for r in rows if isinstance(r.get(axis), (int, float))
+                        and float(r[axis]) != int(float(r[axis]))]
+        if len(decimal_rows) < 2:
+            continue
+        counts = sorted(len(str(abs(int(float(r[axis]))))) for r in decimal_rows)
+        typical = counts[len(counts) // 2]
+        if typical < 4:
+            continue
+        lo = min(float(r[axis]) for r in decimal_rows)
+        hi = max(float(r[axis]) for r in decimal_rows)
+        for r in rows:
+            try:
+                v = float(r.get(axis) or 0)
+            except Exception:
+                continue
+            if v == int(v) and v != 0:
+                extra = len(str(abs(int(v)))) - typical
+                if 1 <= extra <= 3:
+                    candidate = v / (10 ** extra)
+                    if lo <= candidate <= hi:
+                        r[axis] = round(candidate, 6)
+                        fixed += 1
+    if fixed:
+        logger.info('MAP_DECIMAL_REPAIR rows=%d fields=%d', len(rows), fixed)
+    return fixed
 
 
 def _coordinate_page_evidence(items):
@@ -1137,6 +1422,8 @@ def _finalize(raw_items, pages_meta, total, filename, input_type, t_start, pre_i
             'elapsed_ms': elapsed_ms,
             'engine': ENGINE_NAME,
             'ocr_version': OCR_VERSION,
+            'ocr_engine': OCR_ENGINE_NAME,
+            'ocr_engine_version': OCR_ENGINE_VERSION,
             'cpu_only': True,
             'cpu_threads': CPU_THREADS,
             'ocr_dpi': OCR_DPI,
@@ -1148,7 +1435,7 @@ def _finalize(raw_items, pages_meta, total, filename, input_type, t_start, pre_i
             'ocr_rec_batch_size': OCR_REC_BATCH_SIZE,
             'parcel_count': len(parcels),
             'duplicates_removed_total': sum(int(p.get('duplicates_removed') or 0) for p in parcels),
-            'parser_version': '2026-12-22-imageocr-4',
+            'parser_version': PARSER_VERSION,
             'parser_strategy': 'boundary_table' if any(p.get('source') == 'boundary_table' for p in parcels) else ('conversion_table' if table_parcels else 'generic_coordinate_pairs'),
             'parser_sources': sorted({p.get('source') for p in parcels if p.get('source')}),
         },

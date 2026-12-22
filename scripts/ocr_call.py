@@ -16,6 +16,7 @@ from pathlib import Path
 from service_ctl import load_config, default_config_path, detect_accoreconsole
 from parcel_select import match_parcels, parcel_summary, select_subset
 from artifact_store import make_artifact_base, write_coords_csv, review_token, copy_paths_to_dir, next_available, audit_log, default_delivery_dir
+from ocr_contract import cache_meta_matches
 
 
 class JsonArgumentParser(argparse.ArgumentParser):
@@ -88,7 +89,7 @@ def parse_page_spec(spec):
     return sorted(x - 1 for x in out)
 
 
-def load_cached_full(output_dir, sha256):
+def load_cached_full(output_dir, sha256, cfg):
     """Newest complete (not partial-page, not selected-subset) result for the same file bytes."""
     out = Path(output_dir)
     try: files = [p for p in out.glob('*.json') if p.name != 'latest.json']
@@ -103,8 +104,8 @@ def load_cached_full(output_dir, sha256):
         if meta.get('selected_pages'): continue
         # Never reuse a zero-point result: an old parser/schema mistake must be able to fall back to re-OCR.
         if not doc.get('points'): continue
-        # Invalidate caches from parsers before measured-table support (2026-12-17).
-        if not meta.get('parser_sources'): continue
+        # Old 1.0.x / old-parser caches must not be reused after the execution layer changed.
+        if not cache_meta_matches(meta, cfg): continue
         return doc, f
     return None
 
@@ -160,7 +161,7 @@ def main(argv=None):
             return fail('--page 只适用于 PDF', '图片不需要 --page。')
         cache_hit = False; doc = None; saved_to = None; cache_path = None
         if not args.force:
-            hit = load_cached_full(cfg['outputDir'], sha256)
+            hit = load_cached_full(cfg['outputDir'], sha256, cfg)
             if hit:
                 doc, cache_path = hit; saved_to = str(cache_path); cache_hit = True
         if doc is None:

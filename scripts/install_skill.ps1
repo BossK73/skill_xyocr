@@ -41,7 +41,7 @@ if ([string]::IsNullOrWhiteSpace($InstallRoot)) {
 }
 $InstallRoot = Resolve-Abs $InstallRoot
 if ([string]::IsNullOrWhiteSpace($ModelDir)) {
-    if ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.modelDir)) { $ModelDir = [string]$existingConfig.modelDir } else { $ModelDir = Join-Path $InstallRoot 'models\paddlex' }
+    if ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.modelDir)) { $ModelDir = [string]$existingConfig.modelDir } else { $ModelDir = Join-Path $InstallRoot 'models\ppocrv6' }
 }
 $ModelDir = Resolve-Abs $ModelDir
 if ([string]::IsNullOrWhiteSpace($VenvDir)) {
@@ -132,7 +132,14 @@ if (-not $SkipDependencies) {
     }
 }
 if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
-& $venvPython -c "import paddle, paddleocr, fitz; print('xyocr deps OK', paddle.__version__, paddleocr.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
+# RapidOCRLite ships optional Indra lite weights under a non-Apache license.
+# xyocr only uses the Apache-2.0 PP-OCRv6 models, so drop that unused directory.
+$rapidOcrLiteWhere = Join-Path $venvDir 'Lib\site-packages\rapidocr\models\lite'
+if (Test-Path -LiteralPath $rapidOcrLiteWhere) {
+    Remove-Item -LiteralPath $rapidOcrLiteWhere -Recurse -Force
+    Write-Host '[xyocr] removed unused bundled non-Apache lite weights.'
+}
+& $venvPython -c "import importlib.metadata as md, rapidocr, pypdfium2, numpy, PIL, openpyxl, psutil; print('xyocr deps OK', rapidocr.__version__, md.version('pypdfium2'), numpy.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
 $runtimeProxy = Join-Path $scriptDir 'proxy.py'
 if (-not (Test-Path -LiteralPath $runtimeProxy)) { throw ('runtime proxy missing: ' + $runtimeProxy) }
 Write-Host '[xyocr] runtime proxy present in skill scripts (imported in-process).'
@@ -151,7 +158,12 @@ if ((Test-Path -LiteralPath (Join-Path $SkillDir 'scripts\proxy.py')) -and (Test
     Write-Host '[xyocr] removed legacy scripts\runtime nested directory.'
 }
 
-$installVersion = '1.0.3'
+$installVersion = '1.1.0'
+$ocrEngineName = 'RapidOCRLite'
+$ocrEngineVersion = '5.0.0a18'
+$ocrVersion = 'PP-OCRv6'
+$ocrDetModel = 'PP-OCRv6_det_small'
+$ocrRecModel = 'PP-OCRv6_rec_small'
 $nowText = (Get-Date).ToString('o')
 if ($null -ne $existingConfig) {
     # Upgrade: keep the complete existing config (paths, OCR tuning, probe
@@ -170,6 +182,18 @@ if ($null -ne $existingConfig) {
     $st | Add-Member -NotePropertyName installMode -NotePropertyValue 'upgrade' -Force
     $st | Add-Member -NotePropertyName installedAt -NotePropertyValue $nowText -Force
     $st | Add-Member -NotePropertyName installVersion -NotePropertyValue $installVersion -Force
+    # 1.1.0 replaces the OCR engine (RapidOCRLite + PP-OCRv6). Only the OCR
+    # model selection is migrated; tuning values, paths, host/accore probe data,
+    # history and unknown fields are preserved.
+    if (-not ($config.PSObject.Properties.Name -contains 'ocrVersion') -or [string]$config.ocrVersion -ne $ocrVersion) {
+        $config | Add-Member -NotePropertyName ocrVersion -NotePropertyValue $ocrVersion -Force
+        $config | Add-Member -NotePropertyName ocrDetModel -NotePropertyValue $ocrDetModel -Force
+        $config | Add-Member -NotePropertyName ocrRecModel -NotePropertyValue $ocrRecModel -Force
+    }
+    if (-not ($config.PSObject.Properties.Name -contains 'ocrDetModel') -or [string]::IsNullOrWhiteSpace([string]$config.ocrDetModel)) { $config | Add-Member -NotePropertyName ocrDetModel -NotePropertyValue $ocrDetModel -Force }
+    if (-not ($config.PSObject.Properties.Name -contains 'ocrRecModel') -or [string]::IsNullOrWhiteSpace([string]$config.ocrRecModel)) { $config | Add-Member -NotePropertyName ocrRecModel -NotePropertyValue $ocrRecModel -Force }
+    $config | Add-Member -NotePropertyName ocrEngine -NotePropertyValue $ocrEngineName -Force
+    $config | Add-Member -NotePropertyName ocrEngineVersion -NotePropertyValue $ocrEngineVersion -Force
 } else {
     $config = [ordered]@{
         schemaVersion = 2
@@ -178,13 +202,15 @@ if ($null -ne $existingConfig) {
         modelDir = $ModelDir
         outputDir = (Join-Path $InstallRoot 'objects')
         logDir = (Join-Path $InstallRoot 'logs')
-        modelSource = 'BOS'
+        modelSource = 'ModelScope RapidAI/RapidOCR v3.10.0'
         cpuThreads = 0
         swapXY = $true
         ocrDpi = 200
-        ocrVersion = 'PP-OCRv5'
-        ocrDetModel = 'PP-OCRv5_mobile_det'
-        ocrRecModel = 'PP-OCRv5_mobile_rec'
+        ocrEngine = $ocrEngineName
+        ocrEngineVersion = $ocrEngineVersion
+        ocrVersion = $ocrVersion
+        ocrDetModel = $ocrDetModel
+        ocrRecModel = $ocrRecModel
         ocrDetLimitSideLen = 960
         ocrDetLimitType = 'max'
         ocrRecBatchSize = 16
@@ -221,11 +247,15 @@ if (Test-Path -LiteralPath $firstRunScript) {
     & $venvPython $firstRunScript probe --config $cfgPath
     if ($LASTEXITCODE -ne 0) { Write-Host '[xyocr] first-run probe returned nonzero; run first_run.py probe manually.' }
 }
+if (Test-Path -LiteralPath $firstRunScript) {
+    Write-Host '[xyocr] verifying/downloading Apache-2.0 PP-OCRv6 model files ...'
+    & $venvPython $firstRunScript models --config $cfgPath
+    if ($LASTEXITCODE -ne 0) { Write-Host '[xyocr] model verification returned nonzero; rerun first_run.py models --config <config.json> when online.' }
+}
 
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
-Write-Host '[xyocr] v1.2: same-file SHA-256 cache; --parcel / --page selective OCR; --force to recompute.'
-Write-Host '[xyocr] v1.0.3: flexible headed X/Y column parsing; extra numeric columns no longer block coordinates.'
+Write-Host '[xyocr] v1.1.0: RapidOCRLite (native PP-OCRv6) replaces the PaddleOCR runtime; same-file SHA-256 cache, --parcel / --page selective OCR.'
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'
