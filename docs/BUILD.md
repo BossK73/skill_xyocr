@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 - Skill 的资源目录和许可证资料均在技能目录内并由 SKILL.md 引用。本项目使用 scripts/（运行/绘图资源）、third_party_notices/ 与根级许可证资料。
 - 压缩包是 flat zip：根层直接是 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，**没有外层 xyocr/ 包裹目录**。
 - 发行包总大小必须 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验，超出则 BUILD_FAIL。
-- name 必须是 xyocr；version 必须为 x.y.z（当前 1.0.2）。
+- name 必须是 xyocr；version 必须为 x.y.z（当前 1.0.3）。
 
 ## 源 → 包映射
 

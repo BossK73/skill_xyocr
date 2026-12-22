@@ -1,9 +1,9 @@
 {
-  "schema": 3,
-  "name": "xyocr synthetic OCR matrix with overlap and translucent red/gray seals (de-identified)",
+  "schema": 4,
+  "name": "xyocr synthetic OCR matrix with overlap/translucent seals, extra-column and distance-column interference (de-identified)",
   "note": "All documents, coordinates, names, areas and seals are synthetic; no real parcel/source data was used.",
   "generator": "scripts/generate_tests.py",
-  "generated_at": "2026-12-16T20:14:53+08:00",
+  "generated_at": "2026-12-22T23:27:59+08:00",
   "dimensions": {
     "file_type": [
       "pdf",
@@ -20,7 +20,14 @@
     ],
     "coordinate_style": [
       "table",
-      "map"
+      "map",
+      "aux_table",
+      "area_table"
+    ],
+    "information_interference": [
+      "none",
+      "extra_columns",
+      "distance_column"
     ],
     "pdf_data_form": [
       "native",
@@ -81,6 +88,8 @@
     }
   },
   "translucency_note": "red_translucent/gray_translucent reuse the target text box and rotation of red_overlap/gray_overlap with lower alpha. The old overlap groups stay unchanged for error-handling robustness tests.",
+  "aux_table_note": "7 extra-column cases (pdf native/raster x span1/2/3 + image span1; single parcel, no seal): 测站 id column with synthetic P-01/Q-03-A compound ids, X/Y headers, plus 新测站高程 and 施工A/B numeric columns (A at X magnitude, B at Y magnitude) and 备注. Expected source=boundary_table.",
+  "area_table_note": "7 地块面积及界址点坐标成果表 cases (pdf native/raster x span1/2/3 + image span1; single parcel, no seal): 点号 | 距离 | 纵坐标 | 横坐标 (X/Y by Chinese survey convention) | 备注. 距离 cells sit on interleaved rows between point rows; the final T204 id is drawn as 7204 to exercise conservative T->7-style prefix repair. Expected source=boundary_table and point_id T204 after repair.",
   "cases": [
     {
       "id": "pdf_native_single_span1_table",
@@ -90,9 +99,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "96908ba34aac67a5bc8356366f321eceded38ba5dd14537bdc795ec976bfac33",
+      "sha256": "65387890d32cfeee40a600124a64a50af0542af669e7555c6cf67d1a0d2687f0",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -197,9 +207,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "c3faa8cde2baaee53c0dd2a44a5a2377dcc769a7f86bd2c5c722f74a744aa5df",
+      "sha256": "ddc9e73476b29e1afc3de43d027d8bf5cf43d1feb19608f9d95f6d24d8b7d06a",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -304,9 +315,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "fe478cfe047851dc638ecbe904ab0562e1a35113b96fedea3cb05a593fbdffd1",
+      "sha256": "6e17df4672e826e6c1d3ea78e7c3dc78ca68a99448f96c0ccf1e058cf37e8701",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -413,9 +425,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "3f7b35517b11398822c01abe62eefdbe8a103c855bbd25795211b8eb5ea58c45",
+      "sha256": "19ed383e9e4b2df9ab921c17583257ac33fa994d35a600cd95d5a94f5c4b408b",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -522,9 +535,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "da22eafc75147f795f54f58a21230dc6c02381e36771265a1f2f1130a3452f24",
+      "sha256": "402e60ff6128a8cf38d0331561ce2c381133971ba501696ff9b8ca28ca3daed1",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -633,9 +647,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "ce7491323d1ae2e161f4b88a90cb5f88531e50a1cc0f28f7170be66bcebc0366",
+      "sha256": "27f40d2684846a82565591beb3bb6f8907503d249aa3dc00ff4fbdcb7154cdea",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -744,9 +759,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "35c792e92a7e6bb38a4996c3e077b341304d661e1df1105a360bb32a5cd2cba5",
+      "sha256": "8527ddc5e2ac67b6b100cb83a7c157fcd7bafaeaf1fec24b61e62644828515c1",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -942,9 +958,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "9cdd04eda2816d1badf4d0852de2541523c4f0b2225779976e18bf70b2e67fa0",
+      "sha256": "64f31608542b59d77158142530d330f607c58365d480fc26aa496d1461436e94",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -1140,9 +1157,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "3461919448189549f2ba01b5f3a416a948ffe15a7ea3ceddccf74f8d6125766d",
+      "sha256": "225fbdabd3bd21d38781cbe3cf034105a4a893e0eeff4d55150bcf323b3fb591",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -1342,9 +1360,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "f7e2e364cac92749b4c9e1b6950cffe7441a59a05edf784a6b275c33eab40c9b",
+      "sha256": "1fae451d4c2f6a9cce6f0b8d6c1997aa5ece0ad75611a5c760469e5a6c5f5d31",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -1544,9 +1563,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "02e50a5ff561ef4153aa97fcefdc2a148054e6d0821fd2f503c5f250903f14db",
+      "sha256": "54a1b2ddfbab8fbbfdff81b016900df9dc5084c69ccaecdc35dc8963f8b02fca",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -1750,9 +1770,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "5adff7b4abe5ec4e13941ca1c52f639e19f39f369b66c2706951cf2e7b0b4493",
+      "sha256": "49dccbbf2e8b31cf96a0c99b20af01126fd3deb3e94536fccb842a4fe77b9cdc",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -1956,9 +1977,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "12e33be62814a806579690ec181f538bf0a4007b10f474e71068e290d2f0a2ef",
+      "sha256": "12f1fc72e3e49a0c09d2720348f4318ca783295ced44f05ae77f03c667280ea0",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2063,9 +2085,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "f3dcc978387e94c9bfcf8b46e7f4e5db4adc17063febb0e0d5eec07da7e25816",
+      "sha256": "92347df8b3ff85357149ba90b212ac008ef0f792dec4d328d50cd60c2064a5ec",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2170,9 +2193,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "42522770320a2421452bd74aef968baed33c6b8a31daec4b5ecadfc7bf82a8ca",
+      "sha256": "73ffe19bb1ee1432d43a9bb1296e99bb91a42409731ec53bc3539352dc749764",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2279,9 +2303,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "b185dbd512b2e25d6290d9847f87e6cbf82a14fef4fa10f01d7af050b237753d",
+      "sha256": "39b347191389b5460c1693ee260e3ace9d9f0064f96ef7e64817c7ee5753c23a",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2388,9 +2413,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "6aaded6271cd19711594576e507d0e0dd1cf13d5449406cbc4918f7b98ebe2a0",
+      "sha256": "b986ba1d4942ecf704c6ade423d62691cfc6505bf0937cb08ffa3865a140036e",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2499,9 +2525,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "66dc1207efe1627bfa5622ace84444f361afcf8125d444df23763dcf00f9bd53",
+      "sha256": "a86b95f4d1c33bcd6e5e92d261701f60de43bf6303c02c9bcecab84968a95929",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2610,9 +2637,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "11ea5499f74ddc707f65149cf55b5c93fe6183c3cbf67a51a18cd1f6855bd235",
+      "sha256": "4a2c3a8a9bf519f6c60633c345572ae2cc6c23c649a7f06dd3f962e2cbea83d2",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -2808,9 +2836,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "35810b6cc8ff3fcbb0afb1e4514635185c92231fd6faf078514d78a2f8773109",
+      "sha256": "639633a70bc006e13ab31888308ea471b16360424ef3019179a622d481f1572f",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -3006,9 +3035,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "786000c642c0d536bb1bad7c3f1cb7fbc8d40fee61b647c5521e9aa0922e2189",
+      "sha256": "e5a9c75a4f609f1a85509da641f80d055973e4b7b3a5e6e8e8a58985483ed44a",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -3208,9 +3238,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "17ba1f500a2f6cba5cd2758af088911876ef3d54b50900346c70037eb86aad5f",
+      "sha256": "befdd4849f5a008104598352054068ac582981c7859d02bf2ed03d43293bb4a7",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -3410,9 +3441,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "2cf839232de10eed9725de701bf057749241c5d678f342b9f519b34ee077152e",
+      "sha256": "8a4c09f4a7106791183cd0beff577985a728bfa4cf1211fc74a8d96c5800928c",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -3616,9 +3648,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "a7e6a4d256d3a3a48c7b5e58380c7105cef67782a2ab4a671fa5e7a4f88e0a8a",
+      "sha256": "a68c6f18bc29e39895b456d1bdfc3344e8e7f0717f35167eaecebdd19ea4d18c",
       "stamp_style": "none",
       "stamp_logs": [],
       "parcels": [
@@ -3822,6 +3855,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "c1d60fa8651739620a11beda7860a26ce02b224b861846683797af9a38eea358",
@@ -3929,6 +3963,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "1fec004c28c4a18ec86877523a958b3229849726b33adf441b5688099ad65938",
@@ -4036,6 +4071,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "70195d69da2eca9d4988fdb5e9a5e1ec56a4b8a4d8fe4fceddf03d63b1bf9b70",
@@ -4234,6 +4270,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "d038d71b879e118c3c857bee7f2eb52a10e418327f8c1a001cc42937be47e839",
@@ -4432,9 +4469,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "b74990fb1989f96b8078738061e75e4657b85af18a047f7a1cf20677f3f6e06c",
+      "sha256": "7794d8b4b232151b8ab2ba586be7f041eb4ad8b71f190b8444f372c04f40eda2",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -4563,9 +4601,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "f7382f451bbb5a58deec923e94eeb37af1c8a81929362194f87edc6d6d0bc4a7",
+      "sha256": "c6e9ef9346132ebf1115fcd5cfd2d2eaeb34340894cdecf49b30d881ed5aae6e",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -4692,9 +4731,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "01c6fd23086a83af05a0037f3be586d1099f9e38de88cde8def32d3b9bccfa38",
+      "sha256": "ad29f7b23ac78887ee4c9a699b9b41b8f58094524b046cabd7d8a5a2ba918189",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -4848,9 +4888,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "37b7512914a47ab5eb6ac2afc43eea6f372e4d615c056a9cc84a8b97e2c32e30",
+      "sha256": "30b96efcff92828038d51320d695bca02f6f74689620ae91608e64ff41e7cfa1",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -4998,9 +5039,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "4fbfc92e33acf461261c7637f91a3eb1be2e9877053e314fc7b9b87269fd5265",
+      "sha256": "62b49447de77713c0b542fa1bf8181e250fb88b6784771c1009251175de36c4a",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -5179,9 +5221,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "fc690ba63049bace242ab900eee2298263697bf840584e220e80f85da91dc620",
+      "sha256": "1d4b2c5b4ed5dbe7da88e512deb4fdf0fb84803dd9a7f1bfcaa6ea017c2d77af",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -5351,9 +5394,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "0c13bef53fdb0e0e28a582e5804db150a929c5759b65a110980afd60f59864b2",
+      "sha256": "5a0784a8cb681bcfb31319b87015872d2a76f6f5fbb3e05d4061a6428db18052",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -5573,9 +5617,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "6c63597d7bc205b6805d4433dad91211b72fc8ec02fcf5aa64e3a0f821c749ab",
+      "sha256": "072eab5c4bb7692a18052837a461e4485498154c097386173bc93df0a5cc1890",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -5795,9 +5840,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "6581d994412fabb1e87a160494a0cc86f5574e1892a77c6c7f4007b957f6c356",
+      "sha256": "3e2064e60b7d319c6bc83889969d15ed8f9dd9f5c83baa432c2a79690f39fd71",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -6090,9 +6136,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "05712c012fb7ea562690de2e917ff756b5e77839a92bf0f4f6db6db17c98162c",
+      "sha256": "53b56796fcc0743d7aefe17aaf3fc354ae4f52a1e235518bdf2a587ec767e5ca",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -6373,9 +6420,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "d9b8863bf93c81c780d3b0112f49986965efabc263b0ac30cfe6547b81605597",
+      "sha256": "0906993668b9a20a59112d53d9eef2b01163d430e779822ae58cdc39b25d27ac",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -6718,9 +6766,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "8a4b83c07525e7b1cf0723f0999d5c78152e2e3b3807fed8db80c26859537446",
+      "sha256": "980532925af07c54e369a9aae0c21e665db434138eb7de40e2759aeed5c01c18",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7046,9 +7095,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "2e95f15cea14589664915f6b6cc02686a8cfcb28f3ec302bbb76201778201a57",
+      "sha256": "83923de5253ae4042dd9b76d1398b3717d52206c37584223f9c8b257168382d3",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7177,9 +7227,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "9b7f521072c327a86b689e050a9ea266be86810755436f06cd25d667e3e9a687",
+      "sha256": "1f9fe2d15eb47e0e85c06e00967799da5b6c2668fa72db102aeb0c6ba55f525a",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7305,9 +7356,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "dd7381654a901764849d75edd476e5faaf61646f602a4c8d75e202927b6982c7",
+      "sha256": "d25cddf349c51f546744b2cd7608c980df817d104ff80cc41e62baf1cb973662",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7461,9 +7513,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "480413ab21f3fd27b9bbdfaa32e96ad3a91651be1d8464c8e48369af571420ee",
+      "sha256": "211ce2d1a2f6d5b65ec08257d6f7608ae0428c2dce5d8472f26dfa60112dd09e",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7611,9 +7664,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "a32b31fef6f0b1f6c57ef26450c031f516e9a1407cc0e3f6b7e0209d15c8ecf3",
+      "sha256": "8d6bcbaf7320271a14ee8bccd50b3658b6ddbac5c0f0799557d7b78812eafe20",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7792,9 +7846,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "a8f302803c0fab4c4a56dd0026e955325698782473b5517c2694ab17f30e2cab",
+      "sha256": "832f74a9eafe9f744fa6c534c306ff010d5a4faa2f65fb8d524b76495e553a93",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -7964,9 +8019,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "750c01181c2e10e2c572c7abb0370db123a8508037d1df595fb6383405aed1fe",
+      "sha256": "f539c8c16376f2e00659b9e17ce060aac7701f7de1fca9327e2fae7e28e8e079",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -8186,9 +8242,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "8b5e252e5875ed61149d01c5f3830b5ec31eb7dc4b7e6efaf6ad5a74169c2805",
+      "sha256": "03fddf7ddfc460910684098163db792866cee33fb7f4313b4ef0259c7528823c",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -8406,9 +8463,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "5607109a358bb2a1bdada1c8c7e64862e7960d30f9e78964d93613ec20336cde",
+      "sha256": "edc3882395aca2a3d0c6274f1ea71abe78df5d6b9e7faeea3fc77c0d1436ca58",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -8701,9 +8759,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "76a33a325dabfaf164b67980fe5547cee5fe77ad77ab9b3d60853e0c5f1fe041",
+      "sha256": "443621809a386bd8b1f22cdd7a680aa48cb96db58f7a8ad6974a8aeab20169ea",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -8984,9 +9043,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "eaf8d43bdaabc680e232d37b405fddd692a6f0cda1eec54f3ca91f8df227763d",
+      "sha256": "9cbbd4545503f8e57dbbfbaed7a3a85d1b78d6ae6ad3653d3742a5a2eae5cfdf",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -9329,9 +9389,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "18df3a4fce13d5606d44d8a2fb64e8a67e8240b23efd8e42a60ae9c63cb2627b",
+      "sha256": "cebb34c33fd15b4c3b702a486c9e33c79febc3611d138165084a39f29d5ad85b",
       "stamp_style": "red_overlap",
       "stamp_logs": [
         {
@@ -9656,6 +9717,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "bd14b28c9e4c92ef81c80abfe5c7f366ee0991c885e0409f031b4602f4f0ccba",
@@ -9787,6 +9849,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "a7e29f07c16b08c46ba5e5c11a57580123012964d8e6402ff6dc2b67dc8cc7e8",
@@ -9916,6 +9979,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "dccce1a8bd389ca3ebb40d33e99ca6ccf72bcea4e89b7c1375fddc41551e67c9",
@@ -10138,6 +10202,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "7e412263cd56fb3337dccae164938e3a5139388f41e08f2d48034db1495205af",
@@ -10357,9 +10422,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "8512fce984424823fc4fa0813a02b1a1c1485ef24b4621b59bb679e4809e427c",
+      "sha256": "b098ad388da4f3d211442efeb5649ae81302930711b17a0953fa46fbef73e7d1",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -10488,9 +10554,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "c95ee4b85ade516f04d4b03461de98366b745076641040a137b7a4d74e308b29",
+      "sha256": "8f0d69df8d73ed17625f6acbde1b841e0ff500b768c53007a3c49e1d523b4b7e",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -10617,9 +10684,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "d459abca3fbf3b5eafcfab3d79cd7b168679a44bb20152a3abbd41d8d8f5e284",
+      "sha256": "86b0563602278f73e5a635812e5693eb79843fd475d2d696d9d0dfb9b3ff658c",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -10773,9 +10841,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "021931eb082f9e3f343a41fc734c96b7e0ed1ea3e3247b3f1bf3f58381d4485f",
+      "sha256": "b0665f1d68176e6de5c2f7ddb06ea866c089680df716bacda755d947a8d15059",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -10923,9 +10992,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "315674b7908de6efed14099e7ad73da91e10a1044b95bcb1d8d63a171a9cc05e",
+      "sha256": "8be26050dac1ee1e1539301b29f20feaf104109e09a3d24a30407a6be7f96802",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -11104,9 +11174,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "b9a80b13f83074333d08111eaf3ff4f18f3d27aa24526c95f75609dfa1980bca",
+      "sha256": "ea35a67839a2b5af2deefe18958a2f0b13901788b4e61e13d0df03dccb939568",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -11276,9 +11347,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "49972cee0f6ff3e44d94376cd8d4a71e910bdff82c0041a034727d2534c9ab39",
+      "sha256": "62971583262585510b65825820c4fbe6b6235d0ce4c769b31ef4409f6adcdbc2",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -11498,9 +11570,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "37f38a9b9774278e80dc27c62c90ba29418f61ea51b10f808124fa77e0a5343c",
+      "sha256": "f5f27014f6dda44d569c4f80ac825af2d6ab376113806a0c172fa5610b6d7fca",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -11720,9 +11793,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "61650e735ab764fd7e7713ad9a1a5138f603084534c14aa8888fa6330c256106",
+      "sha256": "577dd7d9344a6fe76a0e4d47841fb4f89381b60d22c1c0dc088475880e4f2319",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -12015,9 +12089,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "72a66650f260da0b368775035fa9269060e39da7ed45a71def12126b46a9495d",
+      "sha256": "b85778ba654d93c4062146620871d2f24a97b7350473df5a97e12c3c46781c01",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -12298,9 +12373,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "3918cbe87f85392e1aa06c28561f80b003de6b4b988997c6c6cb973f27822017",
+      "sha256": "0170f07ed8658782d7b6da2e8db5622307d923ac05d9c54a513f64dcd9f21a8e",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -12643,9 +12719,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "13b2f74d03bfcfcfdef4c8cc71289893088439f54867eb2da9074e1de6b56f04",
+      "sha256": "9c5d3921de99fa065fce61abf1adc61303312499cbedcae65cb77db21cdd9a17",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -12971,9 +13048,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "954d1997eaf2a664d3b1023c1c113c58a4063a1d440a145bf7f79db7075a07c4",
+      "sha256": "494862f74a16127ccc182fd18b73291998ec898bcf2443a67a43736f56ca0492",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13102,9 +13180,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "31df30f64728a71cba9c4369aa8c7c12baf1889ccb986b961f3d7401c058e025",
+      "sha256": "7171ee78f54cafec734ca5ca56f3468354abfe643a1fc5dca0f0e01971d5d915",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13231,9 +13310,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "4463348009abca5e98a0bf0d99e1280c22e8f621ee96f648e717da5e256b5ac8",
+      "sha256": "6fbb67036cf6ebdb3be0fed5d9a034598a856e9f8ab9df76c6a5b748c790437b",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13387,9 +13467,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "5c761fcd8a8a1fe7d6f3143d49cbf5b55c302f209fab1d1f40c435084ab1b04c",
+      "sha256": "3ca793a7ede5e43d86d2d2031091d1a8c8db0c10083cefd3a3517208140a6cce",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13537,9 +13618,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "5bf4960b0c6d8ae637b84b67c3edc573d579ae3dd86549cc2230c1ab596b02ad",
+      "sha256": "c1f33509585c39ee4b9439f43092deb3495ccffaa28e7ee264a04dadf05a567f",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13718,9 +13800,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "582619ceaaf9f35e5a3d41ed125b8acf8b2c126c21b454594579c9d43a8d7108",
+      "sha256": "98fcb4008d5e6c8fa6dd02657795eefedd2c5e49fea8220ee5bbbb88fab37199",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -13890,9 +13973,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "a1a443bece1c90b749435c3615493155480f90f689a033b75c1a34d96133d809",
+      "sha256": "748d0df7a7f4ea54a7a3490eaeff651f05e44fb4fde9e7bdba4308f469573448",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -14112,9 +14196,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "e614b8333dd86c6225d1d9f2534665fe404c288d987bc944a1cade106d86d11b",
+      "sha256": "18b01c32bd1edaa44eabbcf1c4f28c538617c153cb5a76f2fd1c7eae461bd32e",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -14334,9 +14419,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "3e955828a6a3b592914b5571bd96034040434e0294c97d55a1585289d15208c1",
+      "sha256": "3612474f72cbd46983451915fd5f4cfe49535f01fed4011db5d4ee7f27f74b59",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -14629,9 +14715,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "2945df6b608bbbffa4e645e37fe245be7ba333278883a47bcf21e13309502d2b",
+      "sha256": "742f480c0ce335c6453fa0bd87997eb35cb52e56130554c1a70fbf88648c2d65",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -14912,9 +14999,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "624ec81b871e9bef43863be008f6708026f8278a7e0f225c75caee5c213799a1",
+      "sha256": "8dfa8bb3bee77fb9ebe13c879f31af1fc6c77a7133f2b0a9d0c73c8d85b4b447",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -15257,9 +15345,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "2fddcdc1b24d3f6f7ce709c6285678f04aa157878295e21d18b5070e0429a3ed",
+      "sha256": "9c817c26d2a3706a827d2f89cb0a45c972c8cd60e672bdc5ecb609a9172a6227",
       "stamp_style": "gray_overlap",
       "stamp_logs": [
         {
@@ -15584,6 +15673,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "760816711d3a6891b3510683dd2ae19595138c795081b50a8f36b4ef279b9520",
@@ -15715,6 +15805,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "fbacdbf3dba11e17b048b9041dbe6a389dfa22e43d30061887ea400b4a580141",
@@ -15844,6 +15935,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "2c425b8cece0cb52afb294231b5c3c20f29ba9a12dd6c5153051932340b274d1",
@@ -16066,6 +16158,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "b798d22d45b62309e2c69f1edce9d4471db375f03058e6fdceb62d687d61a86f",
@@ -16285,9 +16378,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "c5133108712cf75ea352f31ba6ac298dd9458e4c2ef726a56082c05d4ec1a0b2",
+      "sha256": "3f81c683c89a925a71c71aec092bba9f181c83c01bf32c806681a8b2b51be68e",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -16416,9 +16510,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "2f76b7a9140ab96b122a9ff8670048224e986e1ed3d3e7c99e4e6020a0a96bb0",
+      "sha256": "66d95898c2507cd48812467618ddfdd8dc9e86309051c72e4438823c393d0cec",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -16545,9 +16640,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "fdf607ade2854fe2a88fbd0b7ddf74f9562d6613092dcb258aae47e2422598ae",
+      "sha256": "4daafd23a2ad5231bb4b7968fd698fdf957d415ec2d07535e720e381eb672289",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -16701,9 +16797,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "cb459b765f855164e226563df8e656a53c343068b6105f4e6f0a5a4b2614971c",
+      "sha256": "9820e478d1e96703b7f35b3c8fc8c2667d5aaf6f77659064671bb48c3bf26ef2",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -16851,9 +16948,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "f36ee83f4b7d84639193819c484b16235833f7a448cc3609402c3d48e2d53356",
+      "sha256": "c7507741744180ec243c427ac285c8be9d5b7fc891b65cac1bdbcf34e0189458",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -17032,9 +17130,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "cc2ed7e7dd87aadff5875b219a93c9f1de9e5698d7756928e626dbc629ee2e86",
+      "sha256": "2b2c83738c43d04a2daa44e07edab3ba2f53b4a590d4a469584532597b54dfe1",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -17204,9 +17303,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "af65d745d992f1c755de076e65d905da92712cb12328556ffb56790e7bc3a4bb",
+      "sha256": "a8ff66cdae0cc43f9819e98fcd41f9b302fb36cffce42ee303ccf675040cd164",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -17426,9 +17526,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "8f1ad98d6404562488b1c448b09490d58f1c780e1f1caeda367c2c678d63dc5c",
+      "sha256": "6cd634c0db84e557f29a4486709547c2cc24d20ed132bb368e9c7da563a3ae1d",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -17648,9 +17749,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "deeca45750855cb36a0c578726f81305642a215645431efc345f25a431160e65",
+      "sha256": "82a6a8f5b29b9edb2d6a70d3e30b9a12cdbc38896e6c0f837ad69e00d2e9cb8e",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -17943,9 +18045,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "dcdf0fd187d63969fbdf7e260ef3222c09e55900f32a37573080e9dcc8072c72",
+      "sha256": "6a3c749e650f75cc688de57c611b0a97e1847197197f7ad9f7df4578bd8cab93",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -18226,9 +18329,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "9926300afb44044bcbac3a0d4ea2009196e4ef53275e9e96900236781af27061",
+      "sha256": "699c7e9af19ceeb62b83bfd441eb9f36bab79cd29e781abf3e671c7c4cfc7b16",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -18571,9 +18675,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "4f5a23dedabe8c56bfc774e62cf56c25bb0c03eb38b041e308bf6ec7c75e2df8",
+      "sha256": "50d7a8584a08f024ac764d90e8ea16e06dcd53b7d63f4e97211a480bf5bee018",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -18899,9 +19004,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "e8583d45bc412c54962847f1d0d2b695b12b36b9e017355043dcd8913393d017",
+      "sha256": "5454c9a85707e6f7b58f3b43b853e3ee381a443baa3d033b579a1304652c52e9",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19030,9 +19136,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "394b69baebb68c385036892d6c8a8807edb727f3979caf6e472bfb1fdb6d536e",
+      "sha256": "ec514d870f3a03520517ba9e48d078ebf06519a6900b9c522ac662a4f897865a",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19158,9 +19265,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "fad18dfa995148f586ed559dd27c36371ed3c4f6bc38d181fcca7adbb2ed3b50",
+      "sha256": "19008080ee9bbf44ef85e6373ce9dd0930d4103d1235f0e14ed306b3e5e05249",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19314,9 +19422,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "b1f44bf2b92d6e7d0ae944098106212235b969090dc902237fac053b2a1cfb06",
+      "sha256": "dd54515d1327c48c596fae6fdbff6f31b024f1c65cfbae558624fd106069742d",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19464,9 +19573,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "a93d493c80fb71ae60c3d00cac407100b582cd73f33822aae43f3909cb9b1756",
+      "sha256": "dbc33e40a9fdfb09360922346bec4d392e117b14c37887207e46ab512991bcde",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19645,9 +19755,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "6d4e2a063c189483126d82c0689449975d255f04c4207338d8513d13f1acc7f9",
+      "sha256": "dbb8226d6450c0472cd9e59afd07db0a4e15bd1d712aba799d1d64f3c7794461",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -19817,9 +19928,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "3a5d00cba000dc295f8f03f7a43dd552bb2cc68ef8165f6af1dde69d56b714e5",
+      "sha256": "536b0b52cae9afe442d51c5704c1991ac8f76ca1ae2755f6465ecd788105af2b",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -20039,9 +20151,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "07c7be653ea8db13ec57fe1180f9b826f32ecf872f9ba9ea156a832f35f1545f",
+      "sha256": "f1aa10064f600fe97ba3c86948d33b60eb69d5bd1cbb3fbaab5dfceec6f7ed3a",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -20259,9 +20372,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "a1109d7e184d150c16aa4cb3cbca57769c31d2ce0843f6b2be7fc3ee3b0b025a",
+      "sha256": "c0a7211b72a9c5b15bf38ddda9edae91e12be7f5c0a507aae5a9b8034550a598",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -20554,9 +20668,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "2027a83816f4b3839be62343430b7e824561a9513e9d2a27b4e642143f93ec62",
+      "sha256": "c4e4c451b2225baf0fdb7b09753ab2656ce937c5f5418f0ecdb8b68fab38509f",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -20837,9 +20952,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "64888d9ea428d57dba9330e21f0b6ecbc9856b03f0aedc68b7a721a607547652",
+      "sha256": "a02a9257a5dc1102be5978c6ec5f68b9c92ac47168455c44d50493a29aabe73d",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -21182,9 +21298,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "678ca29a588e4c043d79dbaa129dd4c7057ea97d7c57feaa0f2a53b358b68f50",
+      "sha256": "1871b7d21623e320c8aecf4f338231a303838eeb7c8299e40e21d39f927b8806",
       "stamp_style": "red_translucent",
       "stamp_logs": [
         {
@@ -21509,6 +21626,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "5b65d1a8f204b981ad5a394706326437481e8473ec610acabc6ab6a28003abcc",
@@ -21640,6 +21758,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "191b07057049f243952df4c975843f9ab8a73a66ec10e20df43df362fddfb141",
@@ -21769,6 +21888,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "a5ab323c255ca902886436ee19df68ab55c206c6e33f7212c504ff4ccad343af",
@@ -21991,6 +22111,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "8278c169f1e72a48764850ba6884a318ad6d36d0cef90c9581c4cedb26d8efe5",
@@ -22210,9 +22331,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "5ef23e67f0b18295e60b99a8c2f2920e04f276c3ee8a4d33cf33d8f3d995279f",
+      "sha256": "e58a1d29dde741a455c75547e05fb86592fb3afe7ade966a8a8dabd9029d4eb2",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -22341,9 +22463,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "4788393ba3474f7d1a1c06e582e0f2a05eeb7c70093bb5b2447115298478ca71",
+      "sha256": "f51a88ac925aba5fdbf4df26b5080c650544ac110da2967753c1226623682b10",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -22470,9 +22593,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "d4f25444309f1c1923a5fddcb3ab741a3898c2d063fc254f64fb178f3b143a7b",
+      "sha256": "b047f5d8ef7ac1604a69d1ba9972a48871d585366d235aefcdb6dbf23735a6e7",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -22626,9 +22750,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 2,
-      "sha256": "bbef4923507b4cb766d725196453bc91966c10c4dbc31e5096896b5b44ddea37",
+      "sha256": "aca570433baa3048067b38a1eeb37e966377daa0fb5e798b6053635d1f2f746f",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -22776,9 +22901,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "6aa946fa829c4de4a2accb578eb7982ba3be8ec2fbde601d575e5370a56d0662",
+      "sha256": "c820f83ca43c026ac0b4c491468412a4ceecf8cb695d1d199890fbac1fede29d",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -22957,9 +23083,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 3,
-      "sha256": "3188583709c18c6c77232f7a27715d15c427fc0be9b6237b3179a36d1085c3fb",
+      "sha256": "ff50cd043fa1b457077339d42e97d5a5c98bd62aed3038220d285d7556147388",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -23129,9 +23256,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "508d4e2ea7eb4c18d9533ff34bf807858ef4dcdea0672acdfdbfb644512dd78b",
+      "sha256": "aaa2f61b1ac37ff989b00464f2b4590b166a69c79fd6ace6dd69e73e59ea5109",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -23351,9 +23479,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 1,
-      "sha256": "d6e55da31459fec1ef41e37748293bc9b0180686421af034da391e14cab09e1c",
+      "sha256": "b3c93671fb3a1b29766dfd65d53f6bc283455492afd4e5196823c5584d9f94c2",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -23573,9 +23702,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "c5d0272f7228986a3df093daa3f7b9a084a316de6c05fced53dcf49e1d42946b",
+      "sha256": "b4c9583fcd9bba5fa83a3afef74bc618636fee4cf912c30ee55da57573b8fb3d",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -23868,9 +23998,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 4,
-      "sha256": "8a877e6dcb3bbaa70d5c1e68d6bdbadc30be30a3317730318cb8645e0ffa0edc",
+      "sha256": "6f84294e86283e067d001d4ef41544f1400e5ee40e759fd574305d24b202b754",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -24151,9 +24282,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "0d4b4c7c3591d62eeb2dd6b1f49f71875699cfd0f0df8ea433b29a676fe9f932",
+      "sha256": "461b599a2ea1ba631f3008125234bf67ac1b81c97e38bd9b8fe3fd6596cfb203",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -24496,9 +24628,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "native",
       "page_count": 6,
-      "sha256": "b82cccd8e3bf4cad3896b092bfd41367cbb0c10b94d59fab322e96e06def2e7a",
+      "sha256": "9e5bbe6505ecfe93a92d346bbad22d511eb932e04f6f75aa6ce5cb9d76738373",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -24824,9 +24957,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "7d21f9a0236a4b3ab49137de594c1b346cc00d5494c8bdeed214c168da78fd53",
+      "sha256": "cfc59771324a49e1f422116cf64c0395df848a1d92b011f19da7f7905cf3ece7",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -24955,9 +25089,10 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "054087df68a14be3531a2439c6715baace3d92edc11041b64e3e9c4ea08b2184",
+      "sha256": "268d481b953832c7af00eadec80b502e9de21b96217206429293b9b58741fa0c",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25084,9 +25219,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "19c47383e06b2a8c206052229123724306802be91d139a6aa9c7a11bbd2a0b77",
+      "sha256": "89508dcd05108300aec4b105f0794c951966e13b392559e684135307863ac43a",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25240,9 +25376,10 @@
       "parcel_count": 1,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 2,
-      "sha256": "d1ab5419edf91c1f7d0df52f011b375ab2d6703449434be00b6e84702fdb65b4",
+      "sha256": "f643ffc6ad252bf1e16f07bcdaf0d72f396e994134f5a25998aaf47962ad11bd",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25390,9 +25527,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "f026dc404f0d0288f0b898f98e55b88e661e8c201a0027a0457f08d4dd548bbc",
+      "sha256": "e346fb4e3dd88620786bb5b9ac4d0aff664f90aad15e715d7d5f46240feb1c5a",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25571,9 +25709,10 @@
       "parcel_count": 1,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 3,
-      "sha256": "78b1f73ec0007fbeebc7a74f842bf7e319a38fd0d6db558016cf01b431d248bf",
+      "sha256": "2e6b165797d7429aea4b72634b39c44125897d78fccc2d8b46fa4575131a7f10",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25743,9 +25882,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "11e3900567e723cdce8142746d801bf1bdae5cfedb63c7089e4c56f0d708e9ec",
+      "sha256": "65de312592eb3e4185743a4559885c77959ca3d4fbf5822d0588ac01401ff57c",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -25965,9 +26105,10 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 1,
-      "sha256": "6d474f2692cb85cc281c3cd4ee3b6278575a5b5d95b975725692a8a8632555b0",
+      "sha256": "ae82854cf923fb9a6b3edeada59594c0f82b216eb2e309012544d3e7b9855ccc",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -26187,9 +26328,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "929d508a6bea18152a925772fb92405ce4aa8827a95bcd34494d67692d616d4c",
+      "sha256": "6f1a1d0284394f36ade782f42aa6cb3c47951e3d36bea18bdd852af811a7b1e0",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -26482,9 +26624,10 @@
       "parcel_count": 2,
       "page_span": 2,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 4,
-      "sha256": "e98c090598c2004c21cd1d85ab7a958afc23415222b6c0b61ce61b3c838e6de5",
+      "sha256": "d08287a6ff5f758ecffb527a2094f9db292f604a4548f8f6e4f99fbffe17b7ea",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -26765,9 +26908,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "159e97a38f177fc1bce67f0543ab3be3742435e9152f038ea3db4161451f5989",
+      "sha256": "f0568b101e9afa1e9d49e3a131acf1aed610bb3d1d63ab779cd97bc9f0d92eb2",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -27110,9 +27254,10 @@
       "parcel_count": 2,
       "page_span": 3,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "raster",
       "page_count": 6,
-      "sha256": "f7d22b2b956c0ceadd8576572113098550ddfd00df7947cc3ea08cc27250efb5",
+      "sha256": "518fa9831a4d430143f47c2a65ccb002a6b1aae48b03382626b941c118e4d75a",
       "stamp_style": "gray_translucent",
       "stamp_logs": [
         {
@@ -27437,6 +27582,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "71c74ad3e7f00b108e35bf518f1a637e2e83be6709225a3c21e88dfa37f7d28f",
@@ -27568,6 +27714,7 @@
       "parcel_count": 1,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "0216ffe8e2e6e2b46c5a5e6d7f62278f45845261a240e34c469a5f838a35d78f",
@@ -27697,6 +27844,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "table",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "3f41f5b49127518168b712907fb256969def69931732cd1e27075e4268bb04be",
@@ -27919,6 +28067,7 @@
       "parcel_count": 2,
       "page_span": 1,
       "coordinate_style": "map",
+      "information_interference": "none",
       "pdf_data_form": "n/a",
       "page_count": 1,
       "sha256": "b66d7dcc74eecc2c5f560dd0887d828189f144af1c08e0e1853bac7eec387313",
@@ -28127,6 +28276,1542 @@
             }
           ],
           "source": "map_annotation"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span1_aux_table",
+      "file": "files/pdf_native_single_span1_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "native",
+      "page_count": 1,
+      "sha256": "f4742e123c392af27489b4b75d9b95cc64baebe8ef243d5a5c50189c8e6cde6c",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 2591.57,
+          "area_mu": 3.887,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 100105.749,
+              "y": 204160.684,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 100107.249,
+              "converted_y": 204163.184
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 100143.715,
+              "y": 204160.635,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 100145.215,
+              "converted_y": 204163.135
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 100156.426,
+              "y": 204188.353,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 100157.926,
+              "converted_y": 204190.853
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 100135.302,
+              "y": 204209.741,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 100136.802,
+              "converted_y": 204212.241
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 100100.723,
+              "y": 204208.642,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 100102.223,
+              "converted_y": 204211.142
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 100086.696,
+              "y": 204183.721,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 100088.196,
+              "converted_y": 204186.221
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span2_aux_table",
+      "file": "files/pdf_native_single_span2_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 2,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "native",
+      "page_count": 2,
+      "sha256": "5b16a2d3542b995ea574fb64df56616724561a4cb411d49ccfde96cae65f2b89",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1
+          ],
+          "page_roles": [
+            "start",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1340.33,
+          "area_mu": 2.01,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 108233.95,
+              "y": 206469.978,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 108235.45,
+              "converted_y": 206472.478
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 108251.492,
+              "y": 206482.188,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 108252.992,
+              "converted_y": 206484.688
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 108248.786,
+              "y": 206501.639,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 108250.286,
+              "converted_y": 206504.139
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 108220.613,
+              "y": 206508.132,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 108222.113,
+              "converted_y": 206510.632
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 108203.248,
+              "y": 206492.07,
+              "page": 1,
+              "seq": 5,
+              "converted_x": 108204.748,
+              "converted_y": 206494.57
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 108208.956,
+              "y": 206473.588,
+              "page": 1,
+              "seq": 6,
+              "converted_x": 108210.456,
+              "converted_y": 206476.088
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span3_aux_table",
+      "file": "files/pdf_native_single_span3_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 3,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "native",
+      "page_count": 3,
+      "sha256": "67011d6e7ece609f809b88bf3b1a210e7658fde32c6812ab0f8a4d9b9e5a4a4f",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1,
+            2
+          ],
+          "page_roles": [
+            "start",
+            "continue",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1279.41,
+          "area_mu": 1.919,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 100920.237,
+              "y": 206855.188,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 100921.737,
+              "converted_y": 206857.688
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 100910.623,
+              "y": 206833.864,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 100912.123,
+              "converted_y": 206836.364
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 100928.054,
+              "y": 206819.539,
+              "page": 1,
+              "seq": 3,
+              "converted_x": 100929.554,
+              "converted_y": 206822.039
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 100948.079,
+              "y": 206822.773,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 100949.579,
+              "converted_y": 206825.273
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 100956.531,
+              "y": 206841.653,
+              "page": 2,
+              "seq": 5,
+              "converted_x": 100958.031,
+              "converted_y": 206844.153
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 100943.497,
+              "y": 206860.583,
+              "page": 2,
+              "seq": 6,
+              "converted_x": 100944.997,
+              "converted_y": 206863.083
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span1_aux_table",
+      "file": "files/pdf_raster_single_span1_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "raster",
+      "page_count": 1,
+      "sha256": "5dd3feff7567718f5598ffd03c889d6e47d33a53e6f9ff5c6225c047cd944eb9",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 2051.54,
+          "area_mu": 3.077,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 101183.302,
+              "y": 208262.69,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 101184.802,
+              "converted_y": 208265.19
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 101223.056,
+              "y": 208260.687,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 101224.556,
+              "converted_y": 208263.187
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 101248.818,
+              "y": 208277.158,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 101250.318,
+              "converted_y": 208279.658
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 101232.485,
+              "y": 208296.421,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 101233.985,
+              "converted_y": 208298.921
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 101198.468,
+              "y": 208298.941,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 101199.968,
+              "converted_y": 208301.441
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 101175.111,
+              "y": 208284.453,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 101176.611,
+              "converted_y": 208286.953
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span2_aux_table",
+      "file": "files/pdf_raster_single_span2_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 2,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "raster",
+      "page_count": 2,
+      "sha256": "483e40aa2516bc7f10435683d53f2abab8ef31c2385b6192201d99e56079ff2f",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1
+          ],
+          "page_roles": [
+            "start",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1793.11,
+          "area_mu": 2.69,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 107025.021,
+              "y": 203919.492,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 107026.521,
+              "converted_y": 203921.992
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 107000.37,
+              "y": 203926.358,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 107001.87,
+              "converted_y": 203928.858
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 106981.497,
+              "y": 203907.279,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 106982.997,
+              "converted_y": 203909.779
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 106991.247,
+              "y": 203882.96,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 106992.747,
+              "converted_y": 203885.46
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 107014.006,
+              "y": 203872.146,
+              "page": 1,
+              "seq": 5,
+              "converted_x": 107015.506,
+              "converted_y": 203874.646
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 107031.77,
+              "y": 203892.93,
+              "page": 1,
+              "seq": 6,
+              "converted_x": 107033.27,
+              "converted_y": 203895.43
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span3_aux_table",
+      "file": "files/pdf_raster_single_span3_aux_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 3,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "raster",
+      "page_count": 3,
+      "sha256": "64f1978cd23d49944848563298e13873e3902f06eeafe490c1b81d3d32fee780",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1,
+            2
+          ],
+          "page_roles": [
+            "start",
+            "continue",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 3085.99,
+          "area_mu": 4.629,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 106684.091,
+              "y": 204182.08,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 106685.591,
+              "converted_y": 204184.58
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 106661.935,
+              "y": 204205.423,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 106663.435,
+              "converted_y": 204207.923
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 106626.771,
+              "y": 204195.108,
+              "page": 1,
+              "seq": 3,
+              "converted_x": 106628.271,
+              "converted_y": 204197.608
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 106617.869,
+              "y": 204161.41,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 106619.369,
+              "converted_y": 204163.91
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 106648.056,
+              "y": 204140.538,
+              "page": 2,
+              "seq": 5,
+              "converted_x": 106649.556,
+              "converted_y": 204143.038
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 106682.955,
+              "y": 204151.107,
+              "page": 2,
+              "seq": 6,
+              "converted_x": 106684.455,
+              "converted_y": 204153.607
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "image_single_span1_aux_table",
+      "file": "files/image_single_span1_aux_table.png",
+      "file_type": "image",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "aux_table",
+      "information_interference": "extra_columns",
+      "pdf_data_form": "n/a",
+      "page_count": 1,
+      "sha256": "f4fb92fa7c8676c1849fce1b1ed483436fb736a53d398bd2230ed296d255b725",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "P-01",
+            "P-02",
+            "Q-03-A",
+            "Q-03-B",
+            "R-04-A",
+            "R-04-B"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 2681.01,
+          "area_mu": 4.022,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "P-01",
+              "x": 105193.472,
+              "y": 203285.311,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 105194.972,
+              "converted_y": 203287.811
+            },
+            {
+              "order": 2,
+              "point_id": "P-02",
+              "x": 105222.787,
+              "y": 203266.06,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 105224.287,
+              "converted_y": 203268.56
+            },
+            {
+              "order": 3,
+              "point_id": "Q-03-A",
+              "x": 105262.318,
+              "y": 203262.327,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 105263.818,
+              "converted_y": 203264.827
+            },
+            {
+              "order": 4,
+              "point_id": "Q-03-B",
+              "x": 105269.168,
+              "y": 203291.877,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 105270.668,
+              "converted_y": 203294.377
+            },
+            {
+              "order": 5,
+              "point_id": "R-04-A",
+              "x": 105249.767,
+              "y": 203312.902,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 105251.267,
+              "converted_y": 203315.402
+            },
+            {
+              "order": 6,
+              "point_id": "R-04-B",
+              "x": 105215.143,
+              "y": 203310.138,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 105216.643,
+              "converted_y": 203312.638
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span1_area_table",
+      "file": "files/pdf_native_single_span1_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "native",
+      "page_count": 1,
+      "sha256": "7fa1cd305a6db67dd9e9e336879ae9517c7e9171e34aa141ba46e546528f0d55",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 1562.3,
+          "area_mu": 2.343,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 105163.678,
+              "y": 205573.924,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 105165.178,
+              "converted_y": 205576.424
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 105170.415,
+              "y": 205551.219,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 105171.915,
+              "converted_y": 205553.719
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 105195.044,
+              "y": 205542.28,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 105196.544,
+              "converted_y": 205544.78
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 105213.681,
+              "y": 205556.403,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 105215.181,
+              "converted_y": 205558.903
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 105217.467,
+              "y": 205579.08,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 105218.967,
+              "converted_y": 205581.58
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 105189.243,
+              "y": 205583.674,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 105190.743,
+              "converted_y": 205586.174
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span2_area_table",
+      "file": "files/pdf_native_single_span2_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 2,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "native",
+      "page_count": 2,
+      "sha256": "85de56b0da61d269b0fc978fd68b0be7efd7689b7bff351cc7245c2aa3f0eba6",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1
+          ],
+          "page_roles": [
+            "start",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1549.04,
+          "area_mu": 2.324,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 104799.004,
+              "y": 206196.028,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 104800.504,
+              "converted_y": 206198.528
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 104761.563,
+              "y": 206204.428,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 104763.063,
+              "converted_y": 206206.928
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 104725.665,
+              "y": 206195.198,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 104727.165,
+              "converted_y": 206197.698
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 104731.133,
+              "y": 206180.895,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 104732.633,
+              "converted_y": 206183.395
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 104764.161,
+              "y": 206174.735,
+              "page": 1,
+              "seq": 5,
+              "converted_x": 104765.661,
+              "converted_y": 206177.235
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 104797.504,
+              "y": 206181.348,
+              "page": 1,
+              "seq": 6,
+              "converted_x": 104799.004,
+              "converted_y": 206183.848
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_native_single_span3_area_table",
+      "file": "files/pdf_native_single_span3_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 3,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "native",
+      "page_count": 3,
+      "sha256": "3695975c64713277a4f037e2ab47ff6d650a2573586bbddcbfa88099fd7219ae",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1,
+            2
+          ],
+          "page_roles": [
+            "start",
+            "continue",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1783.4,
+          "area_mu": 2.675,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 109508.948,
+              "y": 206953.11,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 109510.448,
+              "converted_y": 206955.61
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 109478.002,
+              "y": 206962.409,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 109479.502,
+              "converted_y": 206964.909
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 109450.078,
+              "y": 206949.879,
+              "page": 1,
+              "seq": 3,
+              "converted_x": 109451.578,
+              "converted_y": 206952.379
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 109456.967,
+              "y": 206931.679,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 109458.467,
+              "converted_y": 206934.179
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 109485.692,
+              "y": 206923.154,
+              "page": 2,
+              "seq": 5,
+              "converted_x": 109487.192,
+              "converted_y": 206925.654
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 109518.862,
+              "y": 206932.902,
+              "page": 2,
+              "seq": 6,
+              "converted_x": 109520.362,
+              "converted_y": 206935.402
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span1_area_table",
+      "file": "files/pdf_raster_single_span1_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "raster",
+      "page_count": 1,
+      "sha256": "ee190dc53fec194900dbb6c453c6fccad017dea79a435e1010671f0bd3c5fbb8",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 2495.49,
+          "area_mu": 3.743,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 106571.063,
+              "y": 200984.895,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 106572.563,
+              "converted_y": 200987.395
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 106534.056,
+              "y": 200984.731,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 106535.556,
+              "converted_y": 200987.231
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 106510.2,
+              "y": 200966.699,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 106511.7,
+              "converted_y": 200969.199
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 106522.104,
+              "y": 200941.887,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 106523.604,
+              "converted_y": 200944.387
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 106556.12,
+              "y": 200938.904,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 106557.62,
+              "converted_y": 200941.404
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 106583.501,
+              "y": 200956.801,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 106585.001,
+              "converted_y": 200959.301
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span2_area_table",
+      "file": "files/pdf_raster_single_span2_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 2,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "raster",
+      "page_count": 2,
+      "sha256": "7afa134eb938e29925f13b329d27bf3b86d36490d4ccc1760049767a48e7774a",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1
+          ],
+          "page_roles": [
+            "start",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 1965.74,
+          "area_mu": 2.949,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 106676.786,
+              "y": 200235.984,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 106678.286,
+              "converted_y": 200238.484
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 106650.34,
+              "y": 200253.328,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 106651.84,
+              "converted_y": 200255.828
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 106611.356,
+              "y": 200250.096,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 106612.856,
+              "converted_y": 200252.596
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 106599.017,
+              "y": 200232.46,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 106600.517,
+              "converted_y": 200234.96
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 106618.733,
+              "y": 200218.097,
+              "page": 1,
+              "seq": 5,
+              "converted_x": 106620.233,
+              "converted_y": 200220.597
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 106654.673,
+              "y": 200217.882,
+              "page": 1,
+              "seq": 6,
+              "converted_x": 106656.173,
+              "converted_y": 200220.382
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "pdf_raster_single_span3_area_table",
+      "file": "files/pdf_raster_single_span3_area_table.pdf",
+      "file_type": "pdf",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 3,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "raster",
+      "page_count": 3,
+      "sha256": "32518d350ba359281a5cd4fc3b096f2835318c0bc674d3ca9d19ad4473886b9d",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0,
+            1,
+            2
+          ],
+          "page_roles": [
+            "start",
+            "continue",
+            "continue"
+          ],
+          "point_count": 6,
+          "area_m2": 2191.76,
+          "area_mu": 3.288,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 109511.725,
+              "y": 207017.34,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 109513.225,
+              "converted_y": 207019.84
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 109480.339,
+              "y": 207003.236,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 109481.839,
+              "converted_y": 207005.736
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 109483.172,
+              "y": 206981.801,
+              "page": 1,
+              "seq": 3,
+              "converted_x": 109484.672,
+              "converted_y": 206984.301
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 109518.473,
+              "y": 206969.253,
+              "page": 1,
+              "seq": 4,
+              "converted_x": 109519.973,
+              "converted_y": 206971.753
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 109546.628,
+              "y": 206985.572,
+              "page": 2,
+              "seq": 5,
+              "converted_x": 109548.128,
+              "converted_y": 206988.072
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 109543.897,
+              "y": 207005.075,
+              "page": 2,
+              "seq": 6,
+              "converted_x": 109545.397,
+              "converted_y": 207007.575
+            }
+          ],
+          "source": "boundary_table"
+        }
+      ]
+    },
+    {
+      "id": "image_single_span1_area_table",
+      "file": "files/image_single_span1_area_table.png",
+      "file_type": "image",
+      "parcel_case": "single",
+      "parcel_count": 1,
+      "page_span": 1,
+      "coordinate_style": "area_table",
+      "information_interference": "distance_column",
+      "pdf_data_form": "n/a",
+      "page_count": 1,
+      "sha256": "3536c9d385b35bf03ecbe7bc99f3d769c81e154dbf12096413a50e1b078837ee",
+      "stamp_style": "none",
+      "stamp_logs": [],
+      "parcels": [
+        {
+          "name": "宗地红线",
+          "point_ids": [
+            "W101",
+            "W102",
+            "W103",
+            "W104",
+            "T205",
+            "T204"
+          ],
+          "point_orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "pages": [
+            0
+          ],
+          "page_roles": [
+            "start"
+          ],
+          "point_count": 6,
+          "area_m2": 2700.36,
+          "area_mu": 4.051,
+          "points": [
+            {
+              "order": 1,
+              "point_id": "W101",
+              "x": 106041.717,
+              "y": 203047.329,
+              "page": 0,
+              "seq": 1,
+              "converted_x": 106043.217,
+              "converted_y": 203049.829
+            },
+            {
+              "order": 2,
+              "point_id": "W102",
+              "x": 106072.889,
+              "y": 203028.82,
+              "page": 0,
+              "seq": 2,
+              "converted_x": 106074.389,
+              "converted_y": 203031.32
+            },
+            {
+              "order": 3,
+              "point_id": "W103",
+              "x": 106107.7,
+              "y": 203037.291,
+              "page": 0,
+              "seq": 3,
+              "converted_x": 106109.2,
+              "converted_y": 203039.791
+            },
+            {
+              "order": 4,
+              "point_id": "W104",
+              "x": 106117.569,
+              "y": 203061.424,
+              "page": 0,
+              "seq": 4,
+              "converted_x": 106119.069,
+              "converted_y": 203063.924
+            },
+            {
+              "order": 5,
+              "point_id": "T205",
+              "x": 106094.164,
+              "y": 203083.906,
+              "page": 0,
+              "seq": 5,
+              "converted_x": 106095.664,
+              "converted_y": 203086.406
+            },
+            {
+              "order": 6,
+              "point_id": "T204",
+              "x": 106057.745,
+              "y": 203073.107,
+              "page": 0,
+              "seq": 6,
+              "converted_x": 106059.245,
+              "converted_y": 203075.607
+            }
+          ],
+          "source": "boundary_table"
         }
       ]
     }

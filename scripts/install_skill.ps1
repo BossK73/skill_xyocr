@@ -30,12 +30,30 @@ function Resolve-Abs([string]$p) {
 }
 if ([string]::IsNullOrWhiteSpace($SkillDir)) { $SkillDir = Join-Path $env:USERPROFILE '.workbuddy\skills\xyocr' }
 $SkillDir = Resolve-Abs $SkillDir
-if ([string]::IsNullOrWhiteSpace($InstallRoot)) { $InstallRoot = $SkillDir }
+$cfgPath = Join-Path $SkillDir 'config.json'
+$existingConfig = $null
+if (Test-Path -LiteralPath $cfgPath) {
+    try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+    catch { Write-Host ('[xyocr] existing config unreadable; a new config will be written: ' + $_.Exception.Message); $existingConfig = $null }
+}
+if ([string]::IsNullOrWhiteSpace($InstallRoot)) {
+    if ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.installRoot)) { $InstallRoot = [string]$existingConfig.installRoot } else { $InstallRoot = $SkillDir }
+}
 $InstallRoot = Resolve-Abs $InstallRoot
-if ([string]::IsNullOrWhiteSpace($ModelDir)) { $ModelDir = Join-Path $InstallRoot 'models\paddlex' }
+if ([string]::IsNullOrWhiteSpace($ModelDir)) {
+    if ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.modelDir)) { $ModelDir = [string]$existingConfig.modelDir } else { $ModelDir = Join-Path $InstallRoot 'models\paddlex' }
+}
 $ModelDir = Resolve-Abs $ModelDir
-if ([string]::IsNullOrWhiteSpace($VenvDir)) { $VenvDir = Join-Path $InstallRoot 'venv' }
+if ([string]::IsNullOrWhiteSpace($VenvDir)) {
+    if ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.venvDir)) { $VenvDir = [string]$existingConfig.venvDir }
+    elseif ($existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.pythonExe)) {
+        $existingScripts = Split-Path -Parent ([string]$existingConfig.pythonExe)
+        if ((Split-Path -Leaf $existingScripts) -ieq 'Scripts') { $VenvDir = Split-Path -Parent $existingScripts } else { $VenvDir = Join-Path $InstallRoot 'venv' }
+    }
+    else { $VenvDir = Join-Path $InstallRoot 'venv' }
+}
 $VenvDir = Resolve-Abs $VenvDir
+if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe) -and $existingConfig -and -not [string]::IsNullOrWhiteSpace([string]$existingConfig.accoreConsoleExe)) { $AccoreConsoleExe = [string]$existingConfig.accoreConsoleExe }
 $AccoreConsoleExe = Resolve-Abs $AccoreConsoleExe
 
 Write-Host ('[xyocr] source: ' + $sourceRoot)
@@ -133,48 +151,70 @@ if ((Test-Path -LiteralPath (Join-Path $SkillDir 'scripts\proxy.py')) -and (Test
     Write-Host '[xyocr] removed legacy scripts\runtime nested directory.'
 }
 
-$config = [ordered]@{
-    schemaVersion = 2
-    installRoot = $InstallRoot
-    pythonExe = $venvPython
-    modelDir = $ModelDir
-    outputDir = (Join-Path $InstallRoot 'objects')
-    logDir = (Join-Path $InstallRoot 'logs')
-    modelSource = 'BOS'
-    cpuThreads = 0
-    swapXY = $true
-    ocrDpi = 200
-    ocrVersion = 'PP-OCRv5'
-    ocrDetModel = 'PP-OCRv5_mobile_det'
-    ocrRecModel = 'PP-OCRv5_mobile_rec'
-    ocrDetLimitSideLen = 960
-    ocrDetLimitType = 'max'
-    ocrRecBatchSize = 16
-    ocrPipeline = 'image_ocr'
-    accoreConsoleExe = $AccoreConsoleExe
-    drawTimeoutSec = 180
-    firstRunState = [ordered]@{
-        schemaVersion = 1
-        installMode = $installMode
-        installedAt = (Get-Date).ToString('o')
-        installVersion = '1.0.2'
-        hostProbeDone = $false
-        hostProbeAt = $null
-        accoreConsoleProbeDone = $false
-        accoreConsoleProbeAt = $null
-        accoreConsoleNeedsChoice = $false
-        accoreConsoleCandidates = @()
-        accoreConsoleSelectedBy = ''
-        drawingPreflightDone = $false
-        drawingPreflightAt = $null
-        drawingPreflight = $null
-        firstRunComplete = $false
+$installVersion = '1.0.3'
+$nowText = (Get-Date).ToString('o')
+if ($null -ne $existingConfig) {
+    # Upgrade: keep the complete existing config (paths, OCR tuning, probe
+    # results, preflight state and unknown future fields). Only refresh the
+    # fields owned by this installer and the install version stamp.
+    $config = $existingConfig
+    $config.schemaVersion = 2
+    $config.installRoot = $InstallRoot
+    $config.pythonExe = $venvPython
+    $config.modelDir = $ModelDir
+    $config.accoreConsoleExe = $AccoreConsoleExe
+    if (-not ($config.PSObject.Properties.Name -contains 'outputDir') -or [string]::IsNullOrWhiteSpace([string]$config.outputDir)) { $config | Add-Member -NotePropertyName outputDir -NotePropertyValue (Join-Path $InstallRoot 'objects') -Force }
+    if (-not ($config.PSObject.Properties.Name -contains 'logDir') -or [string]::IsNullOrWhiteSpace([string]$config.logDir)) { $config | Add-Member -NotePropertyName logDir -NotePropertyValue (Join-Path $InstallRoot 'logs') -Force }
+    if (-not ($config.PSObject.Properties.Name -contains 'firstRunState') -or $null -eq $config.firstRunState) { $config | Add-Member -NotePropertyName firstRunState -NotePropertyValue ([pscustomobject]@{}) -Force }
+    $st = $config.firstRunState
+    $st | Add-Member -NotePropertyName installMode -NotePropertyValue 'upgrade' -Force
+    $st | Add-Member -NotePropertyName installedAt -NotePropertyValue $nowText -Force
+    $st | Add-Member -NotePropertyName installVersion -NotePropertyValue $installVersion -Force
+} else {
+    $config = [ordered]@{
+        schemaVersion = 2
+        installRoot = $InstallRoot
+        pythonExe = $venvPython
+        modelDir = $ModelDir
+        outputDir = (Join-Path $InstallRoot 'objects')
+        logDir = (Join-Path $InstallRoot 'logs')
+        modelSource = 'BOS'
+        cpuThreads = 0
+        swapXY = $true
+        ocrDpi = 200
+        ocrVersion = 'PP-OCRv5'
+        ocrDetModel = 'PP-OCRv5_mobile_det'
+        ocrRecModel = 'PP-OCRv5_mobile_rec'
+        ocrDetLimitSideLen = 960
+        ocrDetLimitType = 'max'
+        ocrRecBatchSize = 16
+        ocrPipeline = 'image_ocr'
+        accoreConsoleExe = $AccoreConsoleExe
+        drawTimeoutSec = 180
+        firstRunState = [ordered]@{
+            schemaVersion = 1
+            installMode = $installMode
+            installedAt = $nowText
+            installVersion = $installVersion
+            hostProbeDone = $false
+            hostProbeAt = $null
+            accoreConsoleProbeDone = $false
+            accoreConsoleProbeAt = $null
+            accoreConsoleNeedsChoice = $false
+            accoreConsoleCandidates = @()
+            accoreConsoleSelectedBy = ''
+            drawingPreflightDone = $false
+            drawingPreflightAt = $null
+            drawingPreflight = $null
+            firstRunComplete = $false
+        }
     }
 }
 $cfgText = $config | ConvertTo-Json -Depth 10
 $cfgPath = Join-Path $SkillDir 'config.json'
 [IO.File]::WriteAllText($cfgPath, $cfgText + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ('[xyocr] config written: ' + $cfgPath)
+if ($null -ne $existingConfig) { Write-Host '[xyocr] existing config fields preserved on upgrade.' }
 $firstRunScript = Join-Path $SkillDir 'scripts\first_run.py'
 if (Test-Path -LiteralPath $firstRunScript) {
     Write-Host '[xyocr] probing host environment and accoreconsole candidates ...'
@@ -185,7 +225,7 @@ if (Test-Path -LiteralPath $firstRunScript) {
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
 Write-Host '[xyocr] v1.2: same-file SHA-256 cache; --parcel / --page selective OCR; --force to recompute.'
-Write-Host '[xyocr] v1.0.2: image OCR, canonical source/CSV/DWG/DXF artifacts, review confirm-token gate.'
+Write-Host '[xyocr] v1.0.3: flexible headed X/Y column parsing; extra numeric columns no longer block coordinates.'
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'

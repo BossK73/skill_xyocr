@@ -270,8 +270,12 @@ def _axis_header_kind(text):
     """Return X/Y for a header-like token, tolerating lost parentheses and case."""
     t = unicodedata.normalize('NFKC', str(text or '')).upper()
     t = re.sub(r'[\s()\[\]{}（）【】]', '', t)
-    if t in ('X', 'XM', 'X米', 'X坐标', 'X坐标值'): return 'X'
-    if t in ('Y', 'YM', 'Y米', 'Y坐标', 'Y坐标值'): return 'Y'
+    # OCR sometimes reads an X axis header as a multiplication sign (×(m)).
+    t = t.replace('×', 'X').replace('✕', 'X').replace('╳', 'X')
+    if re.fullmatch(r'[XY](?:坐标(?:值)?)?(?:M|米)?', t): return t[0]
+    # Chinese surveying tables commonly use 纵坐标 (north = X) / 横坐标 (east = Y).
+    if '纵坐标' in t or '纵轴线' in t or '纵轴' in t: return 'X'
+    if '横坐标' in t or '横轴线' in t or '横轴' in t: return 'Y'
     return None
 
 
@@ -578,10 +582,17 @@ def _process_image(data, filename, mime, t_start):
         mean_cf = sum(cf) / len(cf) if cf else 0.0
         st = res.get('review_state') or {}
         rank = {'ready': 2, 'needs_review': 1, 'needs_correction': 0}.get(st.get('status'), 0)
-        return (rank, -int(st.get('blocking_open_count') or 0), mean_cf)
-    first_conf = _img_quality(result, raw)[2]
+        pt_cf = [float(p.get('confidence')) for p in (res.get('points') or []) if isinstance(p.get('confidence'), (int, float))]
+        min_pt_cf = min(pt_cf) if pt_cf else 0.0
+        return (rank, -int(st.get('blocking_open_count') or 0), mean_cf, min_pt_cf)
+    first_quality = _img_quality(result, raw)
+    first_conf = first_quality[2]
+    first_min_conf = first_quality[3]
     first_block = int((result.get('review_state') or {}).get('blocking_open_count') or 0)
-    if (first_block > 0 or first_conf < 0.90) and width and height and width * height <= 4000000:
+    # A high mean can hide one weak coordinate cell. A parsed page with any
+    # low-confidence point also gets the existing 2x recheck so a plausible
+    # parse never suppresses the retry that corrects a marginal cell.
+    if (first_block > 0 or first_conf < 0.90 or (result.get('points') and first_min_conf < 0.95)) and width and height and width * height <= 4000000:
         try:
             from PIL import Image as _PILImage
             im = _PILImage.open(io.BytesIO(data))
@@ -615,6 +626,8 @@ def _process_image(data, filename, mime, t_start):
             info = {'attempted': True, 'factor': 2, 'before_confidence': round(first_conf, 4),
                     'before_status': (result.get('review_state') or {}).get('status'),
                     'after_confidence': round(up_rank[2], 4),
+                    'before_min_confidence': round(first_min_conf, 4),
+                    'after_min_confidence': round(up_rank[3], 4),
                     'after_status': (up_result.get('review_state') or {}).get('status'),
                     'used': bool(up_used)}
             if up_used:
@@ -629,12 +642,14 @@ def _process_image(data, filename, mime, t_start):
 
 
 def _extract_boundary_table_parcels(raw_items, issues=None):
-    '''Fallback parser for 《界址点成果表》 with separate X/Y columns.
+    '''Parse headed X/Y column tables, including boundary point tables.
 
-    Finds the X(m)/Y(m) column anchors from OCR boxes, reads each point-id row
-    from those columns (ignoring edge-length S(m)), joins continuation pages and
-    removes duplicate boundary points. Returns a parcel record in the same shape
-    as _extract_conversion_parcels, or [] when this layout is not present.
+    X/Y column windows come from the column headers and OCR geometry. The title,
+    first-column label (点号/测站/...) and point-id shape are not prerequisites.
+    Other numeric columns (elevation, construction A/B, edge length S(m), ...)
+    are outside those windows and do not participate in row pairing. Joins
+    continuation pages, removes duplicate points, and returns [] when no such
+    layout is present. The source label stays boundary_table for compatibility.
     '''
     if not raw_items: return []
     pages = {}
@@ -655,34 +670,33 @@ def _extract_boundary_table_parcels(raw_items, issues=None):
                     c = _table_center(it.get('bbox'))
                     if c: xs.append(c[0])
             return sum(xs) / len(xs) if xs else None
-        def _hcenter_axis(axis):
-            xs = []
-            for it in items:
-                if _axis_header_kind(it.get('raw_text', '')) == axis:
-                    c = _table_center(it.get('bbox'))
-                    if c: xs.append(c[0])
-            return sum(xs) / len(xs) if xs else None
-        xcol = _hcenter_axis('X')
-        ycol = _hcenter_axis('Y')
-        if xcol is None or ycol is None:
-            continue
-        # Same-structure tables may use other titles (e.g. 宗地界址点坐标成果表).
-        # Once both X/Y column headers are present, try geometry-based parsing;
-        # it is accepted only if it actually yields rows.
-        id_xs = []
+        xheaders, yheaders = [], []
         for it in items:
-            t = unicodedata.normalize('NFKC', str(it.get('raw_text', ''))).replace(' ', '')
-            if ('点号' in t or '界址点号' in t or '点名' in t):
-                c = _table_center(it.get('bbox'))
-                if c and c[0] < xcol: id_xs.append(c[0])
-        idcol = sum(id_xs) / len(id_xs) if id_xs else xcol - 220.0
+            axis = _axis_header_kind(it.get('raw_text', ''))
+            c = _table_center(it.get('bbox'))
+            if not c: continue
+            if axis == 'X': xheaders.append((c[0], c[1], it))
+            elif axis == 'Y': yheaders.append((c[0], c[1], it))
+        if not xheaders or not yheaders: continue
+        xcol = sum(z[0] for z in xheaders) / len(xheaders)
+        ycol = sum(z[0] for z in yheaders) / len(yheaders)
+        header_bottom = max(float(z[2]['bbox'][3]) for z in xheaders + yheaders)
+        # Geometry and column headers decide where to read; the table title and
+        # the first-column label (点号/界址点/测站/...) are not prerequisites.
+        # Any non-numeric label left of X is an id, including compound ids
+        # such as Q-03-A. Extra numeric columns belong to other headers and are
+        # outside the X/Y column windows, so their presence cannot reject a row.
         cand = []
         for it in items:
             c = _table_center(it.get('bbox'))
-            if not c: continue
-            t = unicodedata.normalize('NFKC', str(it.get('raw_text', ''))).replace(' ', '').strip(':：')
-            if abs(c[0] - idcol) > 75: continue
-            if re.fullmatch(r'[A-Za-z\u4e00-\u9fff]{0,4}\d{1,3}', t):
+            if not c or c[0] >= xcol - 5 or c[1] <= header_bottom: continue
+            t = re.sub(r'\s+', '', unicodedata.normalize('NFKC', str(it.get('raw_text', '')))).strip(':：')
+            if not t or _table_decimal(t) is not None: continue
+            if re.fullmatch(r'[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff._/\-]{0,23}', t):
+                cand.append([c[1], t, it, False])
+            elif re.fullmatch(r'\d{1,6}', t):
+                # A purely numeric id is valid (for example 20 or 32); it is
+                # also what remains when OCR loses the alphabetic prefix.
                 cand.append([c[1], t, it, False])
             else:
                 m = re.fullmatch(r'\d{1,2}([A-Za-z\u4e00-\u9fff]{1,4})(\d{1,3})', t)
@@ -704,6 +718,23 @@ def _extract_boundary_table_parcels(raw_items, issues=None):
             fixed.append((cy, pid, it))
         cand = fixed
         cand.sort(key=lambda q: q[0])
+        # Recover a dropped/unreadable alphabetic id prefix only when replacing
+        # its equal-width leading digit yields a consecutive suffix after the
+        # preceding simple id in the same column (T205 -> 7204 -> T204).
+        repaired = []
+        prev_simple = ''
+        for cy, pid, it in cand:
+            if pid.isdigit() and prev_simple:
+                mm = re.fullmatch(r'([A-Za-z\u4e00-\u9fff]+)(\d+)', prev_simple)
+                if mm and len(pid) == len(prev_simple):
+                    guess = mm.group(1) + pid[1:]
+                    if abs(int(guess[len(mm.group(1)):]) - int(mm.group(2))) == 1:
+                        logger.info('POINT_ID_REPAIR raw=%s repaired=%s', pid, guess)
+                        pid = guess
+            if re.fullmatch(r'[A-Za-z\u4e00-\u9fff]+\d+', pid):
+                prev_simple = pid
+            repaired.append((cy, pid, it))
+        cand = repaired
         id_ys = sorted(float(q[0]) for q in cand)
         row_gaps = [id_ys[i + 1] - id_ys[i] for i in range(len(id_ys) - 1) if id_ys[i + 1] > id_ys[i]]
         row_tol = min(40.0, sorted(row_gaps)[len(row_gaps) // 2] * 0.45) if row_gaps else 40.0
@@ -1117,7 +1148,7 @@ def _finalize(raw_items, pages_meta, total, filename, input_type, t_start, pre_i
             'ocr_rec_batch_size': OCR_REC_BATCH_SIZE,
             'parcel_count': len(parcels),
             'duplicates_removed_total': sum(int(p.get('duplicates_removed') or 0) for p in parcels),
-            'parser_version': '2026-12-17-imageocr-2',
+            'parser_version': '2026-12-22-imageocr-4',
             'parser_strategy': 'boundary_table' if any(p.get('source') == 'boundary_table' for p in parcels) else ('conversion_table' if table_parcels else 'generic_coordinate_pairs'),
             'parser_sources': sorted({p.get('source') for p in parcels if p.get('source')}),
         },

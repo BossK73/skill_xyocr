@@ -7,6 +7,8 @@ Dimensions covered
   parcel_case        : single | multi (2 parcels)
   page_span          : 1 | 2 | 3 pages per parcel (images: 1 only)
   coordinate_style   : table (coordinate conversion table, X/Y columns) | map (labels next to vertices)
+                         | aux_table (headed X/Y columns with extra numeric columns)
+                         | area_table (地块面积及界址点坐标成果表: 纵/横坐标 + 距离列)
   pdf_data_form      : native (vector text) | raster (page-sized image); n/a for image files
   stamp_style        : none | red_overlap | gray_overlap | red_translucent | gray_translucent
 
@@ -207,6 +209,83 @@ def add_pdf_page_from_raster(doc, img):
 
 TABLE_HEADERS = [('序号', 70), ('原点号', 310), ('原坐标X(m)', 520), ('原坐标Y(m)', 760), ('转换后X(m)', 1000), ('转换后Y(m)', 1240), ('宗地名称', 1670)]
 
+AUX_POINT_IDS = ('P-01', 'P-02', 'Q-03-A', 'Q-03-B', 'R-04-A', 'R-04-B')
+
+AREA_POINT_IDS = ('W101', 'W102', 'W103', 'W104', 'T205', 'T204')
+# Last id is deliberately drawn as 7204 to simulate a lost leading T.
+AREA_POINT_TEXT = ('W101', 'W102', 'W103', 'W104', 'T205', '7204')
+
+
+def draw_aux_table_page(cv, page_no, total_pages, blocks):
+    """Draw a 测站/大地坐标/施工坐标 table with extra numeric columns.
+
+    X/Y are headed explicitly, but the id column is named 测站 and uses
+    synthetic ids (P-01, Q-03-A, ...). 新测站高程, 施工A/B (some at coordinate
+    magnitude) and 备注 are distractors that must not become X/Y candidates.
+    """
+    cv.text(40, 52, '测站成果表（合成测试）', 44, True)
+    cv.text(40, 108, '脱敏合成数据 · 非真实宗地 · 2000国家大地坐标系', 28)
+    cv.text(W - 370, 54, '第 %d 页 / 共 %d 页' % (page_no + 1, total_pages), 28)
+    cv.text_center(460, 132, '大地坐标', 30, True)
+    cv.text_center(1700, 132, '施工坐标', 30, True)
+    header_y = 190
+    cv.text(40, header_y, '测站', 30, True)
+    cv.text_center(460, header_y, 'X (m)', 30, True)
+    cv.text_center(920, header_y, 'Y (m)', 30, True)
+    cv.text_center(1250, header_y, '新测站高程', 28, True)
+    cv.text_center(1530, header_y, 'A (m)', 30, True)
+    cv.text_center(1830, header_y, 'B (m)', 30, True)
+    cv.text_center(2150, header_y, '备注', 28, True)
+    cv.line(40, header_y + 48, W - 40, header_y + 48, 2)
+    y = 280
+    for _name, rows in blocks:
+        for row in rows:
+            cv.text(40, y, row['point_id'], 30)
+            cv.text_center(460, y, '%.3f' % row['x'], 30)
+            cv.text_center(920, y, '%.3f' % row['y'], 30)
+            cv.text_center(1250, y, '%.3f' % row['aux_elev'], 30)
+            cv.text_center(1530, y, '%.3f' % row['aux_a'], 30)
+            cv.text_center(1830, y, '%.3f' % row['aux_b'], 30)
+            cv.text_center(2150, y, '已核对', 24)
+            y += 62
+    cv.line(40, min(y + 16, H - 90), W - 40, min(y + 16, H - 90), 1, (160, 160, 160))
+    cv.text(40, H - 72, '合成数据，仅用于 xyocr 解析/OCR 测试；坐标、面积与名称均非真实数据。', 25)
+
+
+
+
+def draw_area_table_page(cv, page_no, total_pages, blocks):
+    """Draw a 地块面积及界址点坐标成果表 with 纵坐标/横坐标 and a 距离 column.
+
+    Distance cells are printed on interleaved rows (as in survey forms), and
+    point ids use synthetic survey-style W101/T205 labels. The final point id is drawn
+    as 7204 (T -> 7 OCR confusion) to exercise conservative id repair.
+    """
+    cv.text_center(1000, 44, '地块面积及界址点坐标成果表', 44, True)
+    cv.text(W - 360, 48, '第 %d 页 / 共 %d 页' % (page_no + 1, total_pages), 28)
+    cv.text(40, 112, '地块号：12', 30)
+    cv.text(350, 112, '地类号：', 30)
+    cv.text(720, 112, '地块名：', 30)
+    header_y = 190
+    cv.text_center(280, header_y, '点号', 30, True)
+    cv.text_center(760, header_y, '距离', 30, True)
+    cv.text_center(1320, header_y, '纵坐标', 30, True)
+    cv.text_center(1720, header_y, '横坐标', 30, True)
+    cv.text_center(2130, header_y, '备注', 30, True)
+    cv.line(40, header_y + 48, W - 40, header_y + 48, 2)
+    y = 260
+    for _name, rows in blocks:
+        for row in rows:
+            cv.text_center(280, y, row.get('table_point_text', row['point_id']), 30)
+            cv.text_center(1320, y, '%.3f' % row['x'], 30)
+            cv.text_center(1720, y, '%.3f' % row['y'], 30)
+            cv.text_center(2130, y, '已核对', 24)
+            cv.text_center(760, y + 42, '%.2f' % row['distance_to_next'], 30)
+            y += 92
+    cv.line(40, min(y + 16, H - 90), W - 40, min(y + 16, H - 90), 1, (160, 160, 160))
+    cv.text(40, H - 72, '合成数据，仅用于 xyocr 解析/OCR 测试；坐标、面积与名称均非真实数据。', 25)
+
+
 
 def draw_table_page(cv, page_no, total_pages, blocks):
     """blocks: list of (parcel_name, point list for this page, seq list)."""
@@ -298,7 +377,7 @@ def draw_map_page(cv, page_no, total_pages, blocks, band_bounds):
 
 
 def choose_stamp_target(cv, coordinate_style, seed):
-    if coordinate_style == 'table':
+    if coordinate_style in ('table', 'aux_table'):
         candidates = [b for b in cv.text_boxes if re.fullmatch(r'\d+\.\d{3}', b['text'].strip())]
     else:
         candidates = [b for b in cv.text_boxes if re.search(r'X=\d+\.\d{3}', b['text']) and re.search(r'Y=\d+\.\d{3}', b['text'])]
@@ -324,10 +403,27 @@ def build_case(case_id, file_type, parcel_case, span, style, pdf_source, stamp_s
     parcels = []
     for i in range(n):
         pts = polygon_points(seedtext, i)
+        if style in ('aux_table', 'area_table'):
+            if n != 1 or len(pts) != 6:
+                raise ValueError('boundary-table styles are defined for one six-point parcel')
+            ids = AUX_POINT_IDS if style == 'aux_table' else AREA_POINT_IDS
+            for k, pt in enumerate(pts):
+                pt['point_id'] = ids[k]
+                if style == 'area_table':
+                    pt['table_point_text'] = AREA_POINT_TEXT[k]
         for k, p in enumerate(pts):
             p['seq'] = k + 1
             p['converted_x'] = round(p['x'] + 1.5, 3)
             p['converted_y'] = round(p['y'] + 2.5, 3)
+            if style == 'aux_table':
+                # Extra columns include one value at X's magnitude and one at
+                # Y's magnitude. Selecting by value size would therefore fail.
+                p['aux_elev'] = round(-16.751 + 1.137 * k, 3)
+                p['aux_a'] = round(p['x'] + 2.345 + 0.137 * k, 3)
+                p['aux_b'] = round(p['y'] - 3.456 - 0.219 * k, 3)
+            if style == 'area_table':
+                nxt = pts[(k + 1) % len(pts)]
+                p['distance_to_next'] = round(math.hypot(nxt['x'] - p['x'], nxt['y'] - p['y']), 2)
         parcels.append({'name': '宗地' + chr(ord('A') + i), 'points': pts})
     # page groups: for span==1 both parcels share page 0; for span>1 each parcel occupies its own consecutive pages.
     page_groups = []
@@ -361,7 +457,11 @@ def build_case(case_id, file_type, parcel_case, span, style, pdf_source, stamp_s
         for pidx in range(page_count):
             bl = blocks_for_page(pidx)
             cv = Canvas(True, doc) if pdf_source == 'native' else Canvas(False)
-            if style == 'table':
+            if style == 'aux_table':
+                draw_aux_table_page(cv, pidx, page_count, [(name, rows) for name, rows, _ in bl])
+            elif style == 'area_table':
+                draw_area_table_page(cv, pidx, page_count, [(name, rows) for name, rows, _ in bl])
+            elif style == 'table':
                 draw_table_page(cv, pidx, page_count, [(name, rows) for name, rows, _ in bl])
             else:
                 # bands: one band for single; two stacked bands when multi span1 shares page
@@ -380,7 +480,11 @@ def build_case(case_id, file_type, parcel_case, span, style, pdf_source, stamp_s
     else:
         cv = Canvas(False)
         bl = blocks_for_page(0)
-        if style == 'table':
+        if style == 'aux_table':
+            draw_aux_table_page(cv, 0, 1, [(name, rows) for name, rows, _ in bl])
+        elif style == 'area_table':
+            draw_area_table_page(cv, 0, 1, [(name, rows) for name, rows, _ in bl])
+        elif style == 'table':
             draw_table_page(cv, 0, 1, [(name, rows) for name, rows, _ in bl])
         else:
             bands = []
@@ -417,10 +521,13 @@ def build_case(case_id, file_type, parcel_case, span, style, pdf_source, stamp_s
         for k, pt in enumerate(pts):
             all_order += 1
             epts.append({'order': all_order, 'point_id': pt['point_id'], 'x': pt['x'], 'y': pt['y'], 'page': point_pages[k], 'seq': pt['seq'], 'converted_x': pt['converted_x'], 'converted_y': pt['converted_y']})
-        exp_parcels.append({'name': p['name'], 'point_ids': [pt['point_id'] for pt in pts], 'point_orders': [e['order'] for e in epts], 'pages': pages, 'page_roles': ['start'] + ['continue'] * (len(pages) - 1), 'point_count': len(pts), 'area_m2': round(shoelace(pts), 2), 'area_mu': round(round(shoelace(pts), 2) / 666.6666667, 3), 'points': epts, 'source': 'conversion_table' if style == 'table' else 'map_annotation'})
+        boundary_styles = ('aux_table', 'area_table')
+        exp_name = '宗地红线' if style in boundary_styles else p['name']
+        exp_source = 'conversion_table' if style == 'table' else ('boundary_table' if style in boundary_styles else 'map_annotation')
+        exp_parcels.append({'name': exp_name, 'point_ids': [pt['point_id'] for pt in pts], 'point_orders': [e['order'] for e in epts], 'pages': pages, 'page_roles': ['start'] + ['continue'] * (len(pages) - 1), 'point_count': len(pts), 'area_m2': round(shoelace(pts), 2), 'area_mu': round(round(shoelace(pts), 2) / 666.6666667, 3), 'points': epts, 'source': exp_source})
     if span == 1:
         exp_parcels = exp_parcels
-    return path, {'id': case_id, 'file': 'files/' + path.name, 'file_type': file_type, 'parcel_case': parcel_case, 'parcel_count': n, 'page_span': span, 'coordinate_style': style, 'pdf_data_form': (pdf_source if file_type == 'pdf' else 'n/a'), 'page_count': page_count, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'stamp_style': stamp_style, 'stamp_logs': stamp_logs, 'parcels': exp_parcels}
+    return path, {'id': case_id, 'file': 'files/' + path.name, 'file_type': file_type, 'parcel_case': parcel_case, 'parcel_count': n, 'page_span': span, 'coordinate_style': style, 'information_interference': {'aux_table': 'extra_columns', 'area_table': 'distance_column'}.get(style, 'none'), 'pdf_data_form': (pdf_source if file_type == 'pdf' else 'n/a'), 'page_count': page_count, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'stamp_style': stamp_style, 'stamp_logs': stamp_logs, 'parcels': exp_parcels}
 
 
 def main():
@@ -447,14 +554,32 @@ def main():
                 base_id = 'image_%s_span1_%s' % (parcel_case, style)
                 add_case(base_id, 'image', parcel_case, 1, style, 'n/a', stamp_style)
 
-    assert len(cases) == 140 and len(seen) == 140
+    aux_bases = []
+    for pdf_source in ('native', 'raster'):
+        for span in (1, 2, 3):
+            base_id = 'pdf_%s_single_span%d_aux_table' % (pdf_source, span)
+            add_case(base_id, 'pdf', 'single', span, 'aux_table', pdf_source, 'none')
+            aux_bases.append(base_id)
+    aux_bases.append('image_single_span1_aux_table')
+    add_case(aux_bases[-1], 'image', 'single', 1, 'aux_table', 'n/a', 'none')
+
+    area_bases = []
+    for pdf_source in ('native', 'raster'):
+        for span in (1, 2, 3):
+            base_id = 'pdf_%s_single_span%d_area_table' % (pdf_source, span)
+            add_case(base_id, 'pdf', 'single', span, 'area_table', pdf_source, 'none')
+            area_bases.append(base_id)
+    area_bases.append('image_single_span1_area_table')
+    add_case(area_bases[-1], 'image', 'single', 1, 'area_table', 'n/a', 'none')
+
+    assert len(cases) == 154 and len(seen) == 154, (len(cases), len(seen))
     manifest = {
-        'schema': 3,
-        'name': 'xyocr synthetic OCR matrix with overlap and translucent red/gray seals (de-identified)',
+        'schema': 4,
+        'name': 'xyocr synthetic OCR matrix with overlap/translucent seals, extra-column and distance-column interference (de-identified)',
         'note': 'All documents, coordinates, names, areas and seals are synthetic; no real parcel/source data was used.',
         'generator': 'scripts/generate_tests.py',
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
-        'dimensions': {'file_type': ['pdf', 'image'], 'parcel_case': ['single', 'multi'], 'page_span': [1, 2, 3], 'coordinate_style': ['table', 'map'], 'pdf_data_form': ['native', 'raster'], 'stamp_style': ['none', 'red_overlap', 'gray_overlap', 'red_translucent', 'gray_translucent']},
+        'dimensions': {'file_type': ['pdf', 'image'], 'parcel_case': ['single', 'multi'], 'page_span': [1, 2, 3], 'coordinate_style': ['table', 'map', 'aux_table', 'area_table'], 'information_interference': ['none', 'extra_columns', 'distance_column'], 'pdf_data_form': ['native', 'raster'], 'stamp_style': ['none', 'red_overlap', 'gray_overlap', 'red_translucent', 'gray_translucent']},
         'image_span_note': 'image files are single-page, so span=1 only',
         'stamp_styles': {
             'none': {'description': 'no seal; base 28-case matrix'},
@@ -464,15 +589,17 @@ def main():
             'gray_translucent': {'group': 'translucent', 'description': 'translucent gray seal, alpha 18, same target box and rotation as gray_overlap; represents the monochrome scan view', 'rgb': STAMP_RGB['gray_translucent'], 'alpha': STAMP_ALPHA['gray_translucent']},
         },
         'translucency_note': 'red_translucent/gray_translucent reuse the target text box and rotation of red_overlap/gray_overlap with lower alpha. The old overlap groups stay unchanged for error-handling robustness tests.',
+        'aux_table_note': '7 extra-column cases (pdf native/raster x span1/2/3 + image span1; single parcel, no seal): 测站 id column with synthetic P-01/Q-03-A compound ids, X/Y headers, plus 新测站高程 and 施工A/B numeric columns (A at X magnitude, B at Y magnitude) and 备注. Expected source=boundary_table.',
+        'area_table_note': '7 地块面积及界址点坐标成果表 cases (pdf native/raster x span1/2/3 + image span1; single parcel, no seal): 点号 | 距离 | 纵坐标 | 横坐标 (X/Y by Chinese survey convention) | 备注. 距离 cells sit on interleaved rows between point rows; the final T204 id is drawn as 7204 to exercise conservative T->7-style prefix repair. Expected source=boundary_table and point_id T204 after repair.',
         'cases': cases,
     }
     (TESTS / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     print('generated', len(cases), 'cases ->', FILES)
     print('stamp counts', {s: sum(1 for c in cases if c['stamp_style'] == s) for s in ('none', 'red_overlap', 'gray_overlap', 'red_translucent', 'gray_translucent')})
-    cov_header = ['id','file_type','pdf_data_form','stamp_style','parcel_case','parcel_count','page_span','coordinate_style','page_count','point_count']
+    cov_header = ['id','file_type','pdf_data_form','stamp_style','parcel_case','parcel_count','page_span','coordinate_style','information_interference','page_count','point_count']
     cov_lines = [','.join(cov_header)]
     for c in cases:
-        cov_lines.append(','.join([c['id'], c['file_type'], c['pdf_data_form'], c['stamp_style'], c['parcel_case'], str(c['parcel_count']), str(c['page_span']), c['coordinate_style'], str(c['page_count']), str(sum(p['point_count'] for p in c['parcels']))]))
+        cov_lines.append(','.join([c['id'], c['file_type'], c['pdf_data_form'], c['stamp_style'], c['parcel_case'], str(c['parcel_count']), str(c['page_span']), c['coordinate_style'], c['information_interference'], str(c['page_count']), str(sum(p['point_count'] for p in c['parcels']))]))
     (TESTS / 'coverage_matrix.csv').write_text('\n'.join(cov_lines) + '\n', encoding='utf-8', newline='\n')
     print('coverage ->', TESTS / 'coverage_matrix.csv')
 

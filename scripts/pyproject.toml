@@ -1,6 +1,6 @@
 [project]
 name = "xyocr-runtime"
-version = "1.0.2"
+version = "1.0.3"
 description = "Locked runtime environment for the xyocr WorkBuddy Skill"
 requires-python = "==3.12.*"
 dependencies = [

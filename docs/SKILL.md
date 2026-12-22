@@ -5,7 +5,7 @@ display_name_en: xyocr Land Parcel Coordinate OCR
 description: 从图像或 PDF 识别用地坐标 X/Y，汇总导出，并在用户确认后绘制闭合红线 DWG；适用于宗地图、坐标成果表等。
 description_zh: 从图像或 PDF 识别用地坐标 X/Y，支持宗地筛选、跨页合并、复核更正、坐标导出和确认后绘制闭合红线。
 description_en: Recognize land-parcel X/Y coordinates from images or PDFs, review and correct the results, export coordinate files, and draw closed redline DWG/DXF after user confirmation.
-version: 1.0.2
+version: 1.0.3
 author: 李靖康
 allowed-tools: Bash, Read
 examples_zh:
@@ -20,7 +20,7 @@ examples_en:
 
 # xyocr — 按需用地坐标 OCR 与成果输出
 
-**版本**：1.0.2（2026-12-17）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
+**版本**：1.0.3（2026-12-22）｜**运行根**：由本技能目录的 `config.json` 中 `installRoot` 决定（未指定时默认就是本技能目录）
 
 
 
@@ -34,7 +34,7 @@ examples_en:
 
 **只要 `config.json` 不存在，或 `firstRunState.hostProbeDone` 不是 `true`，就按全新安装处理：先完成本节，再运行 OCR 或绘图。** 详细命令、参数与字段见同目录 `DEPLOYMENT.md` 的「首次安装与首次运行」；不要跳过首次探测直接调用 `ocr_call.py` / `draw_dwg.py`。
 
-1. **先询问运行区位置**。问用户“xyocr 的运行区要安装在哪里？”。没有指定就默认用技能目录本身 `%USERPROFILE%\.workbuddy\skills\xyocr`；将用户选择或默认值作为 `-InstallRoot`。
+1. **初始化反馈与任务清单**：首次安装/首次运行开始前，向用户显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”，并建立、持续更新初始化任务清单（环境探测→依赖与模型→accoreconsole 探测→预检）。然后**先询问运行区位置**。问用户“xyocr 的运行区要安装在哪里？”。没有指定就默认用技能目录本身 `%USERPROFILE%\.workbuddy\skills\xyocr`；将用户选择或默认值作为 `-InstallRoot`。
 2. **运行安装脚本**。按 `DEPLOYMENT.md` 执行 `scripts\install_skill.ps1 -SkillDir <技能目录> -InstallRoot <运行区>`。`-InstallRoot` 可省略，默认 `<SkillDir>`；`-VenvDir` / `-ModelDir` 可另指位置，默认 `<InstallRoot>\venv` / `<InstallRoot>\models\paddlex`。安装器把首次运行标志写入 `config.json` 的 `firstRunState`，并自动执行一次 `first_run.py probe`。
 3. **宿主性能探测**。`<pythonExe> scripts\first_run.py probe --config <config.json>` 会测本机 CPU 核数与内存，生成 `hostProfile`，并把建议值写入 `cpuThreads`、`ocrRecBatchSize`、`ocrDetLimitSideLen`。若显示 `hostProbeDone:true` 且无需重测，不要重复探测；需要重测用 `--force-host`。
 4. **accoreconsole 多版本必须询问用户**。若 `probe` 返回 `needs_user_choice:true`，把 `accoreConsoleCandidates` 中的版本（例如 AutoCAD 2020 / 2018）和路径列给用户，请用户明确选一个，然后运行 `<pythonExe> scripts\first_run.py select-accore "<accoreconsole.exe 路径>" --config <config.json>` 写回；**不能自行选第一个**。只有一个候选时才可自动选择。若本机无 AutoCAD，OCR 仍可用，但绘图不可用；安装 AutoCAD 后重做 probe。
@@ -44,6 +44,8 @@ examples_en:
 `firstRunState` 的关键缓存标志：`installMode`（`fresh`/`upgrade`）、`hostProbeDone`、`accoreConsoleProbeDone`、`accoreConsoleNeedsChoice`、`accoreConsoleCandidates`、`drawingPreflightDone`、`firstRunComplete`。不要手工伪造这些标志；由安装器或 `first_run.py` 写入。
 
 ## 定位与边界
+
+- 运行时分层：用户=验收层；当前对话 AI=业务层（调用脚本、读索引、分层判断异常并交用户确认）；脚本与 OCR/绘图组件=执行层；`objects` 与 `config.json`=状态层（本地识别对象索引）。
 
 - 完整工作流与数据流见本文件「工作流与数据流总览」；部署与路径参数见同目录 `DEPLOYMENT.md`。
 
@@ -104,7 +106,7 @@ draw_dwg.py --confirm-token → 工作区/<base>.dwg + <base>.dxf → 可选 --d
 - 跨页的 `parcel` 在 `page_index` 的每页都出现：起始页 role=start，续页 role=continue。
 - **坐标去重（必须）**：同一宗地相邻两项坐标相同、列表末尾又重复了首点，解析器在合并后按坐标（6 位小数）去掉这些重复项；旧结果在 `draw_dwg.py` 画前还会再次兜底去重。若下一页开头复述上一页末尾若干点（甚至重写整页），按最长“上一页后缀 = 下一页前缀”的重叠长度跳过重复行。`raw_items` 原样保留；`points/point_count/point_orders` 为去重后的唯一顶点。查看 `parcels[].duplicates_removed` / `dedupe_counts`（adjacent/cross_page_overlap/closing）。不要因重复坐标把续页当新宗，也不要重复画点。
 - 首次运行才发现跨页不丢：不要先猜 page；完整识别后按 pages 自动合并。若先用低层 `--page` 截取，可能无法判断续页/边界，故未知时优先全量。7 页样例已验证无跨页时结果不变，另用坐标表人工拆成两页的合成用例验证：拆成 4+5 行的同序号续页会合并成 9 点、`pages:[5,6]`、roles start/continue。
-- **分层渐进解析（粗看→正常识别→异常探测；不按标题一刀切）**：每页先做通用坐标对；再以结构证据尝试：①《坐标转换成果表》式（序号+原点号+四坐标，靠“序号/原点号”列头与行几何，不要求标题）；② 分列坐标表（接受《界址点成果表》/《界址点及面积成果表》等相似标题，也接受无标题；X/Y 列头宽松匹配 `x(m)`、`Ym)` 等，认 `点名`/`点号`，点号 `2J73`→`ZJ73`/`2J8`→`ZJ8` 按主前缀回正，数字列 `34530843,06`→`34530843.06`，数字中混入 O/字母时做保守探测）；③ 实测成果表式（点号+X+Y+D，X/Y 粘连可拆）；④ 宗地图 `点号 X=… Y=…` 标注（按前缀/序号分组）；⑤ 兜底通用坐标对。**标题只是辅助提示，不是先决条件**；每个结构解析器只有真正得到满足列/行几何的行才被接受。多来源坐标一致时保留候选并互指 `duplicate_of`、记非阻断 `duplicate_parcel_candidate`，交用户层确认/去重；有点行缺列仍只在 issue 中记录，不把整份说成失败。 若某页没解析出点但有疑似坐标信息（X/Y表头、数字成列、坐标关键词等），返回 `coordinate_like_page_unparsed` issue 交用户层核对；`ok:true` 不因此丢失已解析结果。 跨页点行缺列时，若后续页有同 `point_id` 的完整 X/Y，自动以后续页坐标补齐并把该 `boundary_row_unreadable` 置为 `resolved`，不丢点；用户层仍看到已补齐的 issue 记录。
+- **分层渐进解析（粗看→正常识别→异常探测；不按标题一刀切）**：每页先做通用坐标对；再以结构证据尝试：①《坐标转换成果表》式（序号+原点号+四坐标，靠“序号/原点号”列头与行几何，不要求标题）；② 表头分列坐标表（不要求标题；X/Y 列头宽松匹配 `x(m)`、`Y(m)`、`X坐标(m)`、`纵坐标`/`横坐标`（纵→X/北、横→Y/东）等，按列头几何锚点读取 X/Y 列；首列叫 `点名`/`点号`/`测站` 均可，`Q-03-A` 等复合点号接受，`2J73`→`ZJ73`/`2J8`→`ZJ8` 按主前缀回正，纯数字坏点号按同列相邻序号保守回正（`7204`→`T204`）；行内高程、施工坐标 A/B、点间距离等额外数值列不属于 X/Y 列（距离值可在点行之间的交错行），按列窗口隔离，不参与配对也不导致整表失败；数字列 `34530843,06`→`34530843.06`，数字中混入 O/字母时做保守探测）；③ 实测成果表式（点号+X+Y+D，X/Y 粘连可拆）；④ 宗地图 `点号 X=… Y=…` 标注（按前缀/序号分组）；⑤ 兜底通用坐标对。**标题只是辅助提示，不是先决条件**；每个结构解析器只有真正得到满足列/行几何的行才被接受。多来源坐标一致时保留候选并互指 `duplicate_of`、记非阻断 `duplicate_parcel_candidate`，交验收层确认/去重；有点行缺列仍只在 issue 中记录，不把整份说成失败。 若某页没解析出点但有疑似坐标信息（X/Y表头、数字成列、坐标关键词等），返回 `coordinate_like_page_unparsed` issue 交验收层核对；`ok:true` 不因此丢失已解析结果。 跨页点行缺列时，若后续页有同 `point_id` 的完整 X/Y，自动以后续页坐标补齐并把该 `boundary_row_unreadable` 置为 `resolved`，不丢点；验收层仍看到已补齐的 issue 记录。
 
 ## 第一阶段：识别（同进程统一图像 OCR）
 
@@ -119,7 +121,7 @@ draw_dwg.py --confirm-token → 工作区/<base>.dwg + <base>.dxf → 可选 --d
 
    若用户在本轮开头明确预授权“无存疑点的结果直接绘制，存疑的再让用户复核”，给当次 `ocr_call.py` 调用加 `--preauthorize-ready`（批量时每个调用都加）。该授权仅让无未决 issue 的 `ready` 结果免确认绘制；有 issue 的结果仍必须逐条展示并取得用户确认。
 
-3. `ocr_call.py` 的行为：先算 SHA-256 查同文件完整缓存 → 命中则直接返回（`cache_hit:true`，不导入 OCR 引擎）；未命中或 `--force` 才在同一进程加载 runtime：PDF 先按 `ocrDpi` 把选中页**全部渲染**成 PNG → 逐张调用 PaddleOCR 图像识别（截图则直接走同一识别函数）→ 解析器链 → 写 `outputDir` JSON/latest → 把源文件副本写到 `outputDir\sources\<base><原后缀>`、坐标 CSV 写到会话工作区 `<workspace>\<base>.csv`（或 `--deliver-dir`） → 进程退出。没有 HTTP 请求、没有监听端口、没有常驻服务。`--page` 只渲染/OCR 所选页（`meta.selected_pages` 为 0-based、`pages_processed` 为实际页数）。 图像 OCR 若平均 confidence<0.90 或 `blocking_open_count>0`，会自动 LANCZOS 2× 插值放大并重试一次，取状态/阻断数/置信度更优的结果；`meta.upscale` 有记录，无需模型判断。
+3. `ocr_call.py` 的行为：先算 SHA-256 查同文件完整缓存 → 命中则直接返回（`cache_hit:true`，不导入 OCR 引擎）；未命中或 `--force` 才在同一进程加载 runtime：PDF 先按 `ocrDpi` 把选中页**全部渲染**成 PNG → 逐张调用 PaddleOCR 图像识别（截图则直接走同一识别函数）→ 解析器链 → 写 `outputDir` JSON/latest → 把源文件副本写到 `outputDir\sources\<base><原后缀>`、坐标 CSV 写到会话工作区 `<workspace>\<base>.csv`（或 `--deliver-dir`） → 进程退出。没有 HTTP 请求、没有监听端口、没有常驻服务。`--page` 只渲染/OCR 所选页（`meta.selected_pages` 为 0-based、`pages_processed` 为实际页数）。 图像 OCR 若平均 confidence<0.90、最低点 confidence<0.95 或 `blocking_open_count>0`，会自动 LANCZOS 2× 插值放大并重试一次，取状态/阻断数/置信度更优的结果；`meta.upscale` 有记录，无需模型判断。
 4. 脚本 stdout 默认是精简 JSON：含 `ok`、`saved_to`、`summary`、`file`、`input_sha256`、`cache_hit`、`point_count`、`parcel_count`、`parcels`、`pages`、`page_index`、`issues`、`review_state`、`review_token`、`revision`、`artifact_base`、`artifacts`、`meta`、`deliver_dir`、`preauthorize_ready`；`points` 只保留 `order`、`point_id`、`x`、`y`、`page`、`source`、`parcel_id`、`converted_x`、`converted_y`，不含 `raw_items`/`bbox`/`raw_text`/`confidence`。完整 JSON 始终在 `saved_to`；需诊断可加 `--full` 把完整 JSON 打到 stdout。`--parcel` 时还有 `selection`、`source_saved_to`、`source_artifacts`。不要把大 JSON 原样贴进回复。
    **同一文件有多块用地时**，`parcels` 会分组列出每宗地：`id`、`name`、`page`、`pages`、`page_roles`、`point_count`、`point_orders`、`point_ids`、`duplicates_removed`、`dedupe_counts`、`closed:true`、`area_m2`、`area_mu`、`coordinate_system`、`converted_coordinate_system`；分列坐标表还带 `declared_area_m2`、`area_delta_m2`；对应 point 还带 `parcel_id`/`parcel_name`/`parcel_order`/`point_id`，转换表点位另有 `converted_x`、`converted_y`。不要把不同宗地混成一条折线；先按 `parcels` 逐宗总结。若 `parcels` 为空，所有 points 属于一条闭合红线。
    顶层 `page_index` 给出 `{page, parcel_ids, roles}`；跨页宗地的 `pages` 例如 `[1,2]`、`page_roles:["start","continue"]`，同一 parcel 的 points 分布在多页。**索引产生后一律用 `pages` 判断候选页，不要只看 `page`。**

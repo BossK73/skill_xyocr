@@ -8,7 +8,7 @@ PDF/截图 → ocr_call.py（同进程）
   截图: 直接图像（同一个图像 OCR 函数）
   → PaddleOCR PP-OCRv5_mobile_det + PP-OCRv5_mobile_rec（max side 960 / batch16 / 8线程）
   → raw_items → _finalize
-      分层解析：转换表 / 界址点分列表 / 实测成果表 / 宗地图标注等结构证据 → 通用坐标对
+      分层解析：转换表 / 表头分列坐标表（忽略高程、施工A/B等额外数值列） / 实测成果表 / 宗地图标注等结构证据 → 通用坐标对
       跨页合并、去重、面积、page_index、parcel筛选
   → objects：<base>.json + latest.json + sources/<base><ext>；会话工作区：<base>.csv → 返回 stdout
 （没有 HTTP 回环服务/监听端口/后台守护进程）
@@ -45,6 +45,8 @@ ocr_call.py 精简输出 → 向用户展示并明确确认 → draw_dwg.py --co
 
 ## 首次安装与首次运行
 
+首次安装开始前先向用户显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”，并建立/更新初始化任务清单。
+
 SKILL.md 开头的「首次安装 / 首次运行」是入口；本节给出完整细节。新安装不先做这一节，就不要调用 `ocr_call.py` 或 `draw_dwg.py`。
 
 ### 0. 用缓存标志判断是否全新安装
@@ -61,7 +63,7 @@ SKILL.md 开头的「首次安装 / 首次运行」是入口；本节给出完�
 发行包是符合 WorkBuddy 开放平台规范的 flat zip，总大小 ≤ 3 MiB，**压缩包根层直接是 `SKILL.md`**（不再有外层 `xyocr\` 目录）。
 
 ```powershell
-$zip = 'D:\Downloads\xyocr-skill-1.0.2.zip'
+$zip = 'D:\Downloads\xyocr-skill-1.0.3.zip'
 $kit = 'D:\Downloads\xyocr-skill'
 Expand-Archive -LiteralPath $zip -DestinationPath $kit -Force
 Test-Path "$kit\SKILL.md"                    # 必须为 True
@@ -139,7 +141,7 @@ $installRoot = $skill   # 用户未指定时用这个 default
 
 ### 7. 升级 / 重装 / 排错
 
-- 升级：解压新 flat zip，用同一组 `-SkillDir`、`-InstallRoot` 重跑 `install_skill.ps1`；`installMode` 会是 `upgrade`。旧的输出/cache 保留。需要时可加 `-RecreateVenv`。
+- 升级：解压新 flat zip，用同一组 `-SkillDir`、`-InstallRoot` 重跑 `install_skill.ps1`；`installMode` 会是 `upgrade`。安装器读取现有 `config.json`，保留已有配置、host/accoreconsole 探测结果、preflight 状态、虚拟环境与模型路径、`objects` 历史/索引，只更新版本及必要的路径字段；参数显式传入时才覆盖对应路径。需要时可加 `-RecreateVenv`。
 - 换机或换路径：重新走首次流程；不要跨机器照搬 `venv` 或旧 `config.json`。
 - 重测宿主：`first_run.py probe --force-host`；重新探测 accoreconsole：`first_run.py probe --force-accore`（多版本会再次询问）。
 - 查看状态：`<pythonExe> scripts\first_run.py status --config <config.json>`。
@@ -184,7 +186,7 @@ $py = Join-Path $skill 'venv\Scripts\python.exe'
 - `page_index:[{page,parcel_ids,roles}]`，`parcels[].pages/page_roles=['start','continue']` 保留。`pages[].route=image_ocr`、`label=IMAGE_OCR`、`pipeline=image_ocr`。
 - `points[].source`: OCR原始点 `ocr_v5`；解析后 `conversion_table`/`boundary_table`。`points[].x/y`是原表坐标值（或图像识别值）；画 DWG默认 `swapXY` 对调。
 - `parcels`: point_count, point_orders, point_ids, area_m2, area_mu, duplicates_removed, dedupe_counts；分列表另有 declared_area_m2, area_delta_m2。
-- 分层解析：按列头、点号列、坐标标注等结构证据尝试各解析器（标题只作提示，不作门槛）；未识别但像坐标的页发 `coordinate_like_page_unparsed` 交用户层。
+- 分层解析：按列头、点号列、坐标标注等结构证据尝试各解析器（标题只作提示，不作门槛）；未识别但像坐标的页发 `coordinate_like_page_unparsed` 交验收层。
 - 去重：相邻重复/首尾重复/跨页后缀-前缀重叠；`raw_items` 原文保留。
 - 识别产物：`artifact_base`、`artifacts.{result_json,source,coords_csv}`、`review_token`；selected 还有 `source_artifacts`。`--copy-to DIR` 的返回字段是 `copy_to.{directory,files}`。
 
