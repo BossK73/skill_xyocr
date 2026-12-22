@@ -68,6 +68,29 @@ skill-xyocr（简称 `xyocr`）从 PDF 或截图中提取用地坐标，导出�
 - version 必须为 **x.y.z**；
 - 嵌套目录不得超过 **2** 层。
 
+以下是 `SKILL.md` 头部 `YAML frontmatter` 的样板：
+```
+---
+name: xyocr
+display_name: xyocr 绘制用地红线
+display_name_en: xyocr identify and draw land red line
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。<version> <描述该版本的主要改进>。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。<version> <描述该版本的主要改进>。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. <version> <major updates>.
+version: <version>
+author: 李靖康
+allowed-tools: Bash, Read
+examples_zh:
+  - 识别这张宗地图里的坐标
+  - 把识别结果导出为 CSV
+  - 确认无误后绘制闭合红线 DWG
+examples_en:
+  - Recognize the coordinates in this parcel map
+  - Export the recognized coordinates to CSV
+  - Draw a closed redline DWG after I confirm the result
+---
+```
+
 发行包遵循以下文件结构：
 ```
 /README.md    给用户的简介；
