@@ -1,5 +1,5 @@
 # .gitignore — xyocr repository
-# Updated 2026-12-16.
+# Updated 2026-12-24.
 
 # --- Runtime / installed copies that may be copied here by mistake -----------
 # Runtime stage (AGENTS.md): logs/ venv/ models/ objects/ config.json.
@@ -50,9 +50,14 @@ ENV
 *.pfx
 *.p12
 
-# --- Generated logs / temporary files ---------------------------------------
+# --- Logs: never tracked ------------------------------------------------------
+# AGENTS.md /logs/: build, logo-generation (logo_build.log) and test-run logs
+# belong here and must not be tracked by Git. Test results (case_*.json,
+# report.json, ...) are written under logs/tests/.
 /logs/
 *.log
+
+# --- Local temporary files ------------------------------------------------
 *.tmp
 *.temp
 *.bak
@@ -70,16 +75,21 @@ Thumbs.db
 Desktop.ini
 desktop.ini
 
-# Note: docs/ and scripts/ are the editable source.
-# assets/, tests/ and build/ are script-generated but useful deliverables;
-# they are intentionally kept tracked by default.
-# Do NOT globally ignore *.dwg, *.csv, *.pdf, *.png here: the DWG template,
-# THIRD_PARTY_INVENTORY.csv and the test fixtures need to be tracked.
-# The old /dist-style release ignore is replaced by tracking build/ explicitly.
-# If you prefer ignoring generated deliverables, uncomment:
+# --- Generated outputs: keep local -------------------------------------------
+# /assets/ holds the generated ACAD 2020 DWG template (not a drawing script).
+# /build/ holds the built release packages. Keep both out of Git.
 /assets/
-# /tests/
 /build/
 
-# Logo build logs are local only; logo sources and final PNG remain tracked.
-/logo/logs/
+# --- Source and test data: keep tracked ---------------------------------------
+# AGENTS.md: docs/ and scripts/ are the hand-edited source; scripts belong in
+# scripts/. /tests/ is the script-generated, sanitized test dataset and must be
+# tracked: do not add an ignore rule for tests/.
+# Do NOT globally ignore *.dwg, *.csv, *.pdf or *.png: THIRD_PARTY_INVENTORY.csv,
+# THIRD_PARTY_NOTICES and the test fixtures need to stay tracked.
+
+# --- Logo ---------------------------------------------------------------------
+# AGENTS.md: /logo/ holds the logo generation script, fonts, license text and
+# artifacts. When building a release, only the logo artifact is placed at the
+# top level. Keep logo/ tracked; its build log is /logs/logo_build.log, which
+# is ignored by the /logs/ rule above.
