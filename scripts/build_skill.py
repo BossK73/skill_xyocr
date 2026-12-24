@@ -45,15 +45,24 @@ REQUIRED_RELEASE_ENTRIES = (
     'xyocr-avatar-512.png',
     'scripts/install_skill.ps1', 'scripts/first_run.py', 'scripts/draw_dwg.py',
     'scripts/BatchPolyLine.lsp', 'scripts/empty_r2010.dwg',
-    'scripts/proxy.py', 'scripts/ocr_models.py', 'scripts/ocr_contract.py', 'scripts/ocr_orientation.py',
+    'scripts/ocr_models.py', 'scripts/ocr_contract.py', 'scripts/ocr_evidence.py',
+    'scripts/ocr_job.py', 'scripts/reading_submit.py', 'scripts/result_store.py', 'scripts/parcel_select.py',
+    'scripts/result_select.py', 'scripts/race_wait.py', 'scripts/readiness.py',
+    'scripts/geometry_rules.py', 'scripts/path_util.py', 'scripts/upgrade_migrate.py', 'scripts/batch_job.py', 'scripts/orientation_retry.py',
+    'scripts/install_manifest.json', 'scripts/legacy_owned_files.json',
     'scripts/pyproject.toml', 'scripts/uv.lock', 'scripts/.python-version',
 )
 SKILL_SCRIPT_FILES = (
-    'apply_corrections.py', 'artifact_store.py', 'draw_dwg.py', 'export_coords.py',
-    'ocr_call.py', 'ocr_models.py', 'ocr_contract.py', 'ocr_orientation.py', 'parcel_select.py', 'review_result.py', 'review_state.py',
-    'service_ctl.py', 'install_skill.ps1', 'first_run.py', 'list_inputs.py', 'proxy.py', 'BatchPolyLine.lsp', 'pyproject.toml', 'uv.lock', '.python-version',
+    'apply_corrections.py', 'artifact_store.py', 'auto_reading.py', 'batch_job.py', 'confirm_result.py', 'draw_dwg.py', 'export_coords.py',
+    'geometry_rules.py', 'list_inputs.py', 'ocr_call_helpers.py', 'ocr_contract.py',
+    'ocr_evidence.py', 'ocr_job.py', 'ocr_models.py', 'orientation_retry.py', 'parcel_select.py', 'path_util.py', 'race_wait.py',
+    'reading_submit.py', 'readiness.py', 'result_select.py', 'result_store.py',
+    'review_result.py', 'review_state.py', 'service_ctl.py', 'user_coords.py', 'install_skill.ps1',
+    'first_run.py', 'legacy_owned_files.json', 'upgrade_migrate.py',
+    'BatchPolyLine.lsp', 'pyproject.toml', 'uv.lock', '.python-version',
     'config.example.json', 'requirements.lock.txt', 'THIRD_PARTY_NOTICES.md',
 )
+MANIFEST_REL = 'scripts/install_manifest.json'
 
 
 def parse_frontmatter(text: str) -> dict:
@@ -113,6 +122,13 @@ def assemble() -> list[str]:
     files = sorted(p.relative_to(STAGE).as_posix() for p in STAGE.rglob('*') if p.is_file())
     if not files: raise RuntimeError('empty staging directory')
     if any(p.startswith('__') for p in files): raise RuntimeError('cache files leaked into stage')
+    # Install manifest: every release file except the manifest itself.
+    entries = [{'path': rel, 'size': (STAGE / rel).stat().st_size, 'sha256': sha256(STAGE / rel)} for rel in files]
+    manifest = {'schema': 'xyocr.install_manifest.v1', 'version': fm['version'],
+                'generatedAt': datetime.now().astimezone().isoformat(timespec='seconds'),
+                'files': entries}
+    (STAGE / MANIFEST_REL).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+    files = sorted(files + [MANIFEST_REL])
     return files
 
 
@@ -147,13 +163,27 @@ def verify_zip(zip_path: Path):
             raise RuntimeError('zip top level does not match the AGENTS.md release stage: ' + ', '.join(sorted(top)))
         for entry in REQUIRED_RELEASE_ENTRIES:
             if entry not in names: raise RuntimeError('zip missing required release entry: ' + entry)
+        if 'scripts/proxy.py' in names or 'scripts/ocr_call.py' in names:
+            raise RuntimeError('zip still contains removed legacy parser entry points')
+        if 'scripts/ocr_orientation.py' in names:
+            raise RuntimeError('zip still contains removed parser-driven orientation recovery')
+        txt = z.read('SKILL.md').decode('utf-8')
+        fm = parse_frontmatter(txt); validate_frontmatter(fm)
+        try:
+            im = json.loads(z.read('scripts/install_manifest.json').decode('utf-8'))
+        except Exception as exc:
+            raise RuntimeError('install manifest invalid: ' + str(exc))
+        mpaths = [e.get('path') for e in (im.get('files') or [])]
+        expected = sorted(n for n in names if n != 'scripts/install_manifest.json')
+        if sorted(mpaths) != expected:
+            raise RuntimeError('install manifest file list does not match zip contents')
+        if str(im.get('version')) != fm['version']:
+            raise RuntimeError('install manifest version mismatch')
         if any('__pycache__' in n or n.endswith('.pyc') for n in names): raise RuntimeError('zip contains cache files')
         if any(n.startswith('logo/') for n in names): raise RuntimeError('zip must not include the logo source folder; only xyocr-avatar-512.png is allowed')
         if 'THIRD_PARTY_INVENTORY.csv' not in names: raise RuntimeError('zip missing THIRD_PARTY_INVENTORY.csv')
         if z.getinfo('THIRD_PARTY_INVENTORY.csv').file_size <= 0: raise RuntimeError('zip THIRD_PARTY_INVENTORY.csv is empty')
         if zip_path.stat().st_size > MAX_PACKAGE_BYTES: raise RuntimeError('skill zip exceeds 3 MiB limit: %d bytes' % zip_path.stat().st_size)
-        txt = z.read('SKILL.md').decode('utf-8')
-        fm = parse_frontmatter(txt); validate_frontmatter(fm)
         return sorted(names)
 
 

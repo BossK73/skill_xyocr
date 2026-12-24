@@ -27,11 +27,14 @@ import psutil
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from service_ctl import load_config, _save_config, accoreconsole_candidates, restore_filedia
+from service_ctl import (load_config, _save_config, accoreconsole_candidates, restore_filedia,
+                         sync_accoreconsole, accoreconsole_status, select_accoreconsole)
+from path_util import ascii_tmpdir, lisp_str
 
 STATUS_KEYS = ('installMode', 'installedAt', 'hostProbeDone', 'hostProbeAt', 'accoreConsoleProbeDone',
                'accoreConsoleProbeAt', 'accoreConsoleNeedsChoice', 'accoreConsoleCandidates',
-               'accoreConsoleSelectedBy', 'drawingPreflightDone', 'drawingPreflightAt',
+               'accoreConsoleSelectedBy', 'accoreConsoleState', 'accoreConsoleLastCheckedAt',
+               'drawingPreflightDone', 'drawingPreflightAt', 'drawingPreflightExe',
                'drawingPreflight', 'firstRunComplete')
 
 
@@ -43,10 +46,12 @@ def _state(cfg):
     st = cfg.get('firstRunState')
     if not isinstance(st, dict):
         st = {}
-    defaults = {'schemaVersion': 1, 'installMode': 'unknown', 'hostProbeDone': False,
+    defaults = {'schemaVersion': 2, 'installMode': 'unknown', 'hostProbeDone': False,
                 'accoreConsoleProbeDone': False, 'accoreConsoleNeedsChoice': False,
                 'accoreConsoleCandidates': [], 'accoreConsoleSelectedBy': '',
-                'drawingPreflightDone': False, 'firstRunComplete': False}
+                'accoreConsoleState': '', 'accoreConsoleLastCheckedAt': None,
+                'drawingPreflightDone': False, 'drawingPreflightExe': None,
+                'drawingPreflightAt': None, 'drawingPreflight': None, 'firstRunComplete': False}
     for k, v in defaults.items():
         st.setdefault(k, v)
     cfg['firstRunState'] = st
@@ -60,15 +65,9 @@ def _recompute(st):
 
 
 def _next_action(cfg, st):
-    if not st.get('hostProbeDone') or not st.get('accoreConsoleProbeDone'):
+    if not st.get('hostProbeDone'):
         return 'run first_run.py probe'
-    if st.get('accoreConsoleNeedsChoice'):
-        return 'ask the user which accoreconsole version to use, then run first_run.py select-accore <path>'
-    if st.get('accoreConsoleExe') or cfg.get('accoreConsoleExe'):
-        if not st.get('drawingPreflightDone'):
-            return 'before the first draw: run first_run.py preflight'
-        return 'ready'
-    return 'no AutoCAD found; OCR/CSV works, drawing unavailable (install AutoCAD and rerun probe if needed)'
+    return accoreconsole_status(cfg)['next_action']
 
 
 def _emit(cfg, st, extra=None):
@@ -76,6 +75,7 @@ def _emit(cfg, st, extra=None):
            'hostProfile': cfg.get('hostProfile'), 'accoreConsoleExe': cfg.get('accoreConsoleExe'),
            'needs_user_choice': bool(st.get('accoreConsoleNeedsChoice')),
            'accoreConsoleCandidates': st.get('accoreConsoleCandidates') or [],
+           'autocad': accoreconsole_status(cfg),
            'next_action': _next_action(cfg, st)}
     if extra:
         out.update(extra)
@@ -115,60 +115,28 @@ def _version_from_path(path):
 
 
 def _probe_accore(cfg, st):
-    cands = list(accoreconsole_candidates())
-    by_lower = {c['path'].lower() for c in cands}
-    chosen = str(cfg.get('accoreConsoleExe') or '').strip()
-    if chosen:
-        try:
-            cp = Path(chosen).expanduser().resolve()
-            if cp.is_file() and str(cp).lower() not in by_lower:
-                cands.insert(0, {'path': str(cp), 'version': _version_from_path(cp), 'source': 'config'})
-                by_lower.add(str(cp).lower())
-        except OSError:
-            pass
-    st['accoreConsoleCandidates'] = cands
-    st['accoreConsoleProbeDone'] = True
-    st['accoreConsoleProbeAt'] = now()
-    valid_chosen = False
-    if chosen:
-        try:
-            valid_chosen = Path(chosen).expanduser().is_file()
-        except OSError:
-            valid_chosen = False
-    if valid_chosen:
-        st['accoreConsoleNeedsChoice'] = False
-        st['accoreConsoleSelectedBy'] = st.get('accoreConsoleSelectedBy') or 'config'
-    elif len(cands) == 1:
-        cfg['accoreConsoleExe'] = cands[0]['path']
-        cfg['accoreConsoleAutoDetected'] = True
-        cfg['accoreConsoleDetectedAt'] = now()
-        st['accoreConsoleNeedsChoice'] = False
-        st['accoreConsoleSelectedBy'] = 'single candidate'
-    elif len(cands) > 1:
-        st['accoreConsoleNeedsChoice'] = True
-        st['accoreConsoleSelectedBy'] = ''
-        cfg['accoreConsoleExe'] = ''
-    else:
-        st['accoreConsoleNeedsChoice'] = False
-        st['accoreConsoleSelectedBy'] = ''
-        cfg['accoreConsoleExe'] = ''
-    return cands
+    status = sync_accoreconsole(cfg, save=False, force=True)
+    return status.get('candidates') or st.get('accoreConsoleCandidates') or []
 
 
 def cmd_probe(cfg, args):
     st = _state(cfg)
     if args.force_host or not st.get('hostProbeDone'):
         _probe_host(cfg, st)
-    if args.force_accore or not st.get('accoreConsoleProbeDone'):
-        _probe_accore(cfg, st)
+    # Explicit `first_run.py probe` re-discovers by default.  The installer uses
+    # --preserve-accore so an upgrade/reinstall keeps a valid user selection.
+    sync_accoreconsole(cfg, save=False, force=not getattr(args, 'preserve_accore', False))
     _recompute(st)
     _save_config(cfg)
     _emit(cfg, st)
+    return 0
 
 
 def cmd_status(cfg, args):
     st = _state(cfg)
+    sync_accoreconsole(cfg, save=True)
     _emit(cfg, st)
+    return 0
 
 
 def cmd_models(cfg, args):
@@ -196,27 +164,12 @@ def cmd_models(cfg, args):
 
 def cmd_select_accore(cfg, args):
     st = _state(cfg)
-    p = Path(args.path).expanduser()
-    if p.is_dir():
-        p = p / 'accoreconsole.exe'
-    p = p.resolve()
-    if not p.is_file() or p.name.lower() != 'accoreconsole.exe':
-        print(json.dumps({'ok': False, 'error': 'not an accoreconsole.exe file: ' + str(p)}, ensure_ascii=False))
+    try:
+        select_accoreconsole(cfg, args.path)
+    except Exception as exc:
+        print(json.dumps({'ok': False, 'error': str(exc)}, ensure_ascii=False))
         return 1
-    cfg['accoreConsoleExe'] = str(p)
-    cfg['accoreConsoleAutoDetected'] = False
-    cfg['accoreConsoleDetectedAt'] = now()
-    st['accoreConsoleProbeDone'] = True
-    st['accoreConsoleNeedsChoice'] = False
-    st['accoreConsoleSelectedBy'] = 'user'
-    st['drawingPreflightDone'] = False
-    st['drawingPreflightAt'] = None
-    cands = st.get('accoreConsoleCandidates') or []
-    if all(str(c.get('path', '')).lower() != str(p).lower() for c in cands):
-        cands.append({'path': str(p), 'version': _version_from_path(p), 'source': 'user'})
-        st['accoreConsoleCandidates'] = cands
     _recompute(st)
-    _save_config(cfg)
     _emit(cfg, st)
     return 0
 
@@ -245,6 +198,12 @@ def _read_kv(path):
 
 
 def _run_preflight(cfg, st):
+    # A forced preflight starts a fresh gate: any failure path must leave the old
+    # success invalidated, never keep drawingPreflightDone=true from a prior run.
+    st['drawingPreflightDone'] = False
+    st['drawingPreflightAt'] = None
+    st['drawingPreflightExe'] = None
+    st['drawingPreflight'] = None
     accore = str(cfg.get('accoreConsoleExe') or '').strip()
     if not accore or not Path(accore).is_file():
         return {'ok': False, 'error': 'accoreConsoleExe not set or missing',
@@ -260,10 +219,13 @@ def _run_preflight(cfg, st):
         return {'ok': False, 'error': 'xyocr drawing assets missing', 'hint': 'reinstall the complete xyocr skill'}
     log_dir = Path(cfg.get('logDir') or (Path(cfg['installRoot']) / 'logs'))
     log_dir.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix='xyocr_preflight_', dir=str(log_dir)))
+    # accoreconsole reads ANSI paths: always use a pure-ASCII temp directory.
+    work = ascii_tmpdir('xyocr_preflight_')
     try:
         dwg = work / 'preflight.dwg'
+        work_lsp = work / 'BatchPolyLine.lsp'
         shutil.copyfile(template, dwg)
+        shutil.copyfile(lsp, work_lsp)
         r1 = work / 'vars.txt'; r2 = work / 'load.txt'
         script = work / 'preflight.scr'
         lines = [
@@ -275,7 +237,7 @@ def _run_preflight(cfg, st):
             '(vl-catch-all-apply \'setvar (list "FILEDIA" 0))',
             '(vl-catch-all-apply \'setvar (list "CMDDIA" 0))',
             '(vl-catch-all-apply \'setvar (list "SECURELOAD" 0))',
-            '(setq xyocr_load (vl-catch-all-apply \'load (list "' + _lisp_path(lsp) + '")))',
+            '(setq xyocr_load (vl-catch-all-apply \'load (list "' + _lisp_path(work_lsp) + '")))',
             '(setq xyocr_pf2 (open "' + _lisp_path(r2) + '" "w"))',
             '(if (vl-catch-all-error-p xyocr_load)',
             '  (write-line (strcat "LOAD_ERROR=" (vl-catch-all-error-message xyocr_load)) xyocr_pf2)',
@@ -294,9 +256,9 @@ def _run_preflight(cfg, st):
             proc = subprocess.run([accore, '/i', str(dwg), '/s', str(script)], capture_output=True,
                                   timeout=float(cfg.get('drawTimeoutSec') or 180), creationflags=flags)
         except subprocess.TimeoutExpired:
-            restore_filedia(accore, template, timeout=90, work_dir=log_dir)
+            restore_filedia(accore, template, timeout=90, work_dir=work)
             raise
-        filedia_restore = restore_filedia(accore, template, timeout=90, work_dir=log_dir)
+        filedia_restore = restore_filedia(accore, template, timeout=90, work_dir=work)
         def _dec_console(b):
             if not b: return ''
             if b.count(b'\x00') > len(b) // 8:
@@ -334,26 +296,47 @@ def _run_preflight(cfg, st):
                 pass
         st['drawingPreflightDone'] = ok
         st['drawingPreflightAt'] = now() if ok else None
+        st['drawingPreflightExe'] = accore if ok else None
         st['drawingPreflight'] = result
         return result
     except subprocess.TimeoutExpired:
-        return {'ok': False, 'error': 'AutoCAD preflight timed out', 'accoreConsoleExe': accore}
+        res = {'ok': False, 'error': 'AutoCAD preflight timed out', 'accoreConsoleExe': accore}
+        st['drawingPreflight'] = res
+        return res
     except Exception as exc:
-        return {'ok': False, 'error': type(exc).__name__ + ': ' + str(exc), 'accoreConsoleExe': accore}
+        res = {'ok': False, 'error': type(exc).__name__ + ': ' + str(exc), 'accoreConsoleExe': accore}
+        st['drawingPreflight'] = res
+        return res
     finally:
         shutil.rmtree(str(work), ignore_errors=True)
 
 
 def cmd_preflight(cfg, args):
     st = _state(cfg)
-    if st.get('drawingPreflightDone') and not args.force:
+    sync_accoreconsole(cfg, save=True)
+    status = accoreconsole_status(cfg)
+    if not status.get('selected'):
+        _emit(cfg, st, {'preflight': {'ok': False, 'error': 'DRAWING_PREFLIGHT_REQUIRED: no accoreconsole.exe selected', 'hint': status.get('next_action')}, 'autocad': status})
+        return 1
+    bound_exe = st.get('drawingPreflightExe')
+    bound = bool(st.get('drawingPreflightDone') and bound_exe and str(bound_exe).lower() == str(cfg.get('accoreConsoleExe')).lower())
+    if bound and not args.force:
         _emit(cfg, st, {'cached': True})
         return 0
     result = _run_preflight(cfg, st)
     _recompute(st)
     _save_config(cfg)
-    _emit(cfg, st, {'preflight': result})
+    _emit(cfg, st, {'preflight': result, 'autocad': accoreconsole_status(cfg)})
     return 0 if result.get('ok') else 1
+
+
+def cmd_prepare_ocr(cfg, args):
+    from readiness import probe_readiness, write_status
+    r = probe_readiness(cfg)
+    write_status(cfg, r)
+    msg = '' if r.get('imageReady') else 'xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待'
+    print(json.dumps({'ok': True, 'readiness': r, 'message': msg}, ensure_ascii=False))
+    return 0
 
 
 def main(argv=None):
@@ -361,11 +344,13 @@ def main(argv=None):
     except Exception: pass
     ap = argparse.ArgumentParser(description='xyocr first-run host probe / accoreconsole choice / AutoCAD preflight')
     sub = ap.add_subparsers(dest='cmd', required=True)
-    p = sub.add_parser('probe'); p.add_argument('--config', default=None); p.add_argument('--force-host', action='store_true'); p.add_argument('--force-accore', action='store_true')
+    p = sub.add_parser('probe'); p.add_argument('--config', default=None); p.add_argument('--force-host', action='store_true'); p.add_argument('--force-accore', action='store_true', help='kept for compatibility; an explicit probe re-discovers accoreconsole candidates by default'); p.add_argument('--preserve-accore', action='store_true', help='do not rescan: keep a valid current accoreconsole selection (used by the installer)')
     p = sub.add_parser('status'); p.add_argument('--config', default=None)
     p = sub.add_parser('models'); p.add_argument('--config', default=None); p.add_argument('--force', action='store_true')
     p = sub.add_parser('select-accore'); p.add_argument('path'); p.add_argument('--config', default=None)
     p = sub.add_parser('preflight'); p.add_argument('--config', default=None); p.add_argument('--force', action='store_true')
+    p = sub.add_parser('prepare-ocr'); p.add_argument('--config', default=None)
+    p = sub.add_parser('readiness'); p.add_argument('--config', default=None)
     args = ap.parse_args(argv)
     try:
         cfg = load_config(args.config)
@@ -374,6 +359,7 @@ def main(argv=None):
         if args.cmd == 'models': return cmd_models(cfg, args)
         if args.cmd == 'select-accore': return cmd_select_accore(cfg, args)
         if args.cmd == 'preflight': return cmd_preflight(cfg, args)
+        if args.cmd in ('prepare-ocr', 'readiness'): return cmd_prepare_ocr(cfg, args)
     except Exception as exc:
         print(json.dumps({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)}, ensure_ascii=False))
         return 1

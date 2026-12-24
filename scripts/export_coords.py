@@ -9,7 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from parcel_select import match_parcels, parcel_summary, select_subset
-from service_ctl import load_config
+from service_ctl import load_config, default_config_path
 from artifact_store import audit_log
 
 
@@ -46,7 +46,15 @@ def main(argv=None):
         ap.add_argument('--output', required=True, help='target .csv or .xlsx path')
         ap.add_argument('--format', choices=['csv', 'xlsx'], default=None)
         ap.add_argument('--parcel', default=None, help='optional parcel criterion: 第一块, parcel_01, name substring, point id, or area')
+        ap.add_argument('--config', default=None, help='xyocr config.json')
         args = ap.parse_args(argv)
+        cfg = None
+        try:
+            cfg = load_config(args.config or default_config_path())
+        except Exception:
+            if args.config:
+                raise
+            cfg = None
         src = Path(args.input).expanduser()
         d = json.loads(src.read_text(encoding='utf-8-sig'))
         if args.parcel:
@@ -86,7 +94,7 @@ def main(argv=None):
                     ps.column_dimensions[ps.cell(row=1, column=i).column_letter].width = width
             wb.save(str(out))
         try:
-            audit_log(load_config().get('logDir'), d.get('file') or src.name, d.get('input_sha256') or (d.get('meta') or {}).get('input_sha256') or '', [fmt])
+            audit_log((cfg or {}).get('logDir'), d.get('file') or src.name, d.get('input_sha256') or (d.get('meta') or {}).get('input_sha256') or '', [fmt])
         except Exception:
             pass
         return emit({'ok': True, 'output': str(out), 'format': fmt, 'rows': len(rows), 'parcels': len(parcels), 'input': str(src), 'parcel_criterion': args.parcel, 'matched_parcel_ids': [p.get('id') for p in parcels]})

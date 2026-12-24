@@ -22,13 +22,19 @@ def main():
         t = p.read_text(encoding='utf-8')
         assert len(t.splitlines()) <= 200, (p, 'over 200 lines')
         assert not MEASURED.search(t), (p, MEASURED.search(t).group(0))
+    dep = (ROOT / 'docs' / 'DEPLOYMENT.md').read_text(encoding='utf-8')
+    for phrase in ('## 并行竞速', '## 常用命令', '## 关键约定', 'race_wait.py', 'reading_submit.py', 'review_result.py'):
+        assert phrase not in dep, 'DEPLOYMENT is installation-only; move runtime content out: ' + phrase
     assert not MODEL_NAMES.search((ROOT / 'README.md').read_text(encoding='utf-8'))
     assert not re.search(r'\d', (ROOT / 'README.md').read_text(encoding='utf-8')), 'README contains digits'
     user = getpass.getuser()
     blocked = re.compile(r'[A-Za-z]:[\\/]Users[\\/]|[\\/]Users[\\/]|[\\/]home[\\/]|E:[\\/]xyocr', re.I)
-    files = subprocess.check_output(['git', 'ls-files'], cwd=str(ROOT), text=True, encoding='utf-8').splitlines()
+    files = subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard'],
+                                    cwd=str(ROOT), text=True, encoding='utf-8').splitlines()
     for f in files:
-        if f.startswith('tests/'):  # synthetic test data is generated and intentionally numeric
+        # synthetic test data is generated and intentionally numeric; TASK.md is the
+        # build-only handoff log and may name local paths.
+        if f.startswith('tests/') or f == 'docs/TASK.md':
             continue
         p = ROOT / f
         if not p.is_file() or p.suffix.lower() not in ('.md', '.txt', '.py', '.json', '.ps1', '.lsp', '.toml', '.csv'):

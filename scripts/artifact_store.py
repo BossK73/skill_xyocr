@@ -97,6 +97,52 @@ def audit_log(log_dir, file_name, sha256, outputs):
         pass
 
 
+def store_source_copy(output_dir, data, filename):
+    """Store a user-provided input in objects/sources, deduped by full sha256.
+
+    The canonical file name starts with the first 12 hex chars of the sha256, e.g.
+    'b50838f41acd-d409...jpeg'.  sources/index.json maps the full sha256 to the
+    canonical path so the same content is stored once regardless of how it is named.
+    """
+    sha = hashlib.sha256(data).hexdigest()
+    sdir = Path(output_dir) / 'sources'
+    sdir.mkdir(parents=True, exist_ok=True)
+    ip = sdir / 'index.json'
+    idx = {}
+    try:
+        if ip.is_file():
+            idx = json.loads(ip.read_text(encoding='utf-8-sig'))
+        if not isinstance(idx, dict):
+            idx = {}
+    except Exception:
+        idx = {}
+    rec = idx.get(sha)
+    if isinstance(rec, dict):
+        p = Path(str(rec.get('path') or ''))
+        if p.is_file():
+            return str(p)
+    stem = short_source_stem(filename)
+    suffix = re.sub(r'[^\w.]', '', Path(str(filename or '')).suffix)[:16]
+    dest = sdir / ('%s-%s%s' % (sha[:12], stem, suffix))
+    n = 2
+    while dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() != sha:
+        dest = sdir / ('%s-%s-%d%s' % (sha[:12], stem, n, suffix))
+        n += 1
+    if not dest.exists():
+        tmp = dest.with_name('.' + dest.name + '.tmp')
+        tmp.write_bytes(data)
+        os.replace(str(tmp), str(dest))
+    idx[sha] = {'path': str(dest), 'name': dest.name, 'size': len(data),
+                'original_name': Path(str(filename or '')).name,
+                'stored_at': datetime.now().astimezone().isoformat(timespec='seconds')}
+    try:
+        from path_util import atomic_write_json
+        atomic_write_json(ip, idx)
+    except Exception:
+        pass
+    return str(dest)
+
+
 def copy_paths_to_dir(paths, dest_dir):
     dest = Path(dest_dir).expanduser()
     dest.mkdir(parents=True, exist_ok=True)

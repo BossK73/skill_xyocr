@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$InstallRoot = '',
     [string]$ModelDir = '',
@@ -28,9 +28,38 @@ function Resolve-Abs([string]$p) {
     if (-not [IO.Path]::IsPathRooted($p)) { $p = Join-Path (Get-Location).Path $p }
     return [IO.Path]::GetFullPath($p)
 }
+
+function Test-InstallManifest {
+    param([string]$Root)
+    $manifestPath = Join-Path $Root 'scripts\install_manifest.json'
+    if (-not (Test-Path -LiteralPath $manifestPath)) { throw ('install manifest missing: ' + $manifestPath) }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $files = @($manifest.files)
+    if ($files.Count -eq 0) { throw 'install manifest has no files' }
+    foreach ($f in $files) {
+        $rel = [string]$f.path
+        if ([string]::IsNullOrWhiteSpace($rel)) { throw 'install manifest has an empty path' }
+        $target = Join-Path $Root ($rel -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw ('manifest file missing: ' + $rel) }
+        $len = (Get-Item -LiteralPath $target).Length
+        if ($len -ne [int64]$f.size) { throw ('manifest size mismatch: ' + $rel) }
+        $h = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($h -ne ([string]$f.sha256).ToLowerInvariant()) { throw ('manifest sha256 mismatch: ' + $rel) }
+    }
+    Write-Host ('[xyocr] install manifest verified: ' + $files.Count + ' files')
+}
+function Assert-NativeSuccess {
+    param([string]$Step, [int]$Code)
+    if ($Code -ne 0) { throw ($Step + ' failed (exit code ' + $Code + ')') }
+}
+
 if ([string]::IsNullOrWhiteSpace($SkillDir)) { $SkillDir = Join-Path $env:USERPROFILE '.workbuddy\skills\xyocr' }
 $SkillDir = Resolve-Abs $SkillDir
 $cfgPath = Join-Path $SkillDir 'config.json'
+$versionFile = Join-Path $scriptDir 'VERSION'
+$installVersion = ''
+if (Test-Path -LiteralPath $versionFile) { $installVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim() }
+if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.0' }
 $existingConfig = $null
 if (Test-Path -LiteralPath $cfgPath) {
     try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -139,26 +168,98 @@ if (Test-Path -LiteralPath $rapidOcrLiteWhere) {
     Remove-Item -LiteralPath $rapidOcrLiteWhere -Recurse -Force
     Write-Host '[xyocr] removed unused bundled non-Apache lite weights.'
 }
+# RapidOCRLite also ships an unrelated demo Skill (rapidocr/_skills). WorkBuddy
+# recursively scans skill directories, so remove the whole _skills tree and assert.
+$rapidOcrSkills = Join-Path $venvDir 'Lib\site-packages\rapidocr\_skills'
+if (Test-Path -LiteralPath $rapidOcrSkills) {
+    Remove-Item -LiteralPath $rapidOcrSkills -Recurse -Force
+    Write-Host '[xyocr] removed rapidocr/_skills demo skill tree (avoids duplicate WorkBuddy skill scan).'
+}
+$rapidOcrRoot = Join-Path $venvDir 'Lib\site-packages\rapidocr'
+if (Test-Path -LiteralPath $rapidOcrRoot) {
+    $leftSkillMd = @(Get-ChildItem -LiteralPath $rapidOcrRoot -Recurse -File -Filter 'SKILL.md' -ErrorAction SilentlyContinue)
+    if ($leftSkillMd.Count -gt 0) { throw ('rapidocr still contains SKILL.md after cleanup: ' + $leftSkillMd[0].FullName) }
+}
+if (-not $SkipDependencies) {
+    $checkScript = Join-Path $scriptDir 'upgrade_migrate.py'
+    if ((Test-Path -LiteralPath $checkScript) -and (Test-Path -LiteralPath (Join-Path $scriptDir 'uv.lock'))) {
+        $venvCheckText = & $venvPython $checkScript check-venv --lock (Join-Path $scriptDir 'uv.lock')
+        $venvCheckCode = $LASTEXITCODE
+        $venvCheck = $null
+        try { $venvCheck = ($venvCheckText | Out-String | ConvertFrom-Json) } catch { $venvCheck = $null }
+        if ($venvCheckCode -ne 0) {
+            if ($venvCheck -and $venvCheck.extras -and $venvCheck.extras.Count -gt 0) {
+                Write-Host ('[xyocr] removing stale distributions not in uv.lock: ' + ($venvCheck.extras -join ', '))
+                & $uv pip uninstall --python $venvPython @($venvCheck.extras) | Out-Host
+                $venvCheck2 = & $venvPython $checkScript check-venv --lock (Join-Path $scriptDir 'uv.lock')
+                try { $venvCheck = ($venvCheck2 | Out-String | ConvertFrom-Json) } catch { $venvCheck = $null }
+                if ($LASTEXITCODE -ne 0 -and $venvCheck -and $venvCheck.extras) {
+                    throw ('venv still has distributions outside uv.lock (' + ($venvCheck.extras -join ', ') + '); rerun with -RecreateVenv')
+                }
+            } else {
+                throw 'venv package set does not match uv.lock; rerun with -RecreateVenv'
+            }
+        }
+    }
+}
 & $venvPython -c "import importlib.metadata as md, rapidocr, pypdfium2, numpy, PIL, openpyxl, psutil; print('xyocr deps OK', rapidocr.__version__, md.version('pypdfium2'), numpy.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
-$runtimeProxy = Join-Path $scriptDir 'proxy.py'
-if (-not (Test-Path -LiteralPath $runtimeProxy)) { throw ('runtime proxy missing: ' + $runtimeProxy) }
-Write-Host '[xyocr] runtime proxy present in skill scripts (imported in-process).'
+foreach ($req in @('ocr_evidence.py','ocr_job.py','reading_submit.py','upgrade_migrate.py','install_manifest.json')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $scriptDir $req))) { throw ('required release file missing: ' + $req) }
+}
+Write-Host '[xyocr] 1.2.0 evidence / reading / job modules present.'
+
+$oldManifestTmp = Join-Path $env:TEMP ('xyocr-old-manifest-' + $PID + '.json')
+$oldConfigTmp = Join-Path $env:TEMP ('xyocr-old-config-' + $PID + '.json')
+$oldManifestSrc = Join-Path $SkillDir 'scripts\install_manifest.json'
+if (Test-Path -LiteralPath $oldManifestSrc) { Copy-Item -LiteralPath $oldManifestSrc -Destination $oldManifestTmp -Force }
+if (Test-Path -LiteralPath $cfgPath) { Copy-Item -LiteralPath $cfgPath -Destination $oldConfigTmp -Force }
 
 $srcFull = [IO.Path]::GetFullPath($sourceRoot).TrimEnd('\')
 $dstFull = [IO.Path]::GetFullPath($SkillDir).TrimEnd('\')
+$stageDir = Join-Path $SkillDir ('.xyocr-stage-' + $PID)
 if (-not $SkipCopy -and ($srcFull -ine $dstFull)) {
-    New-Item -ItemType Directory -Force -Path $SkillDir | Out-Null
-    Copy-Item -Path (Join-Path $sourceRoot '*') -Destination $SkillDir -Recurse -Force
-    Write-Host ('[xyocr] skill copied to ' + $SkillDir)
-} elseif ($srcFull -ieq $dstFull) { Write-Host '[xyocr] installer is running from the installed skill directory; copy skipped.' }
+    if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+    $srcManifest = Join-Path $sourceRoot 'scripts\install_manifest.json'
+    if (-not (Test-Path -LiteralPath $srcManifest)) { throw ('source install manifest missing: ' + $srcManifest) }
+    $srcManifestObj = Get-Content -LiteralPath $srcManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+    $manifestRels = @($srcManifestObj.files | ForEach-Object { ([string]$_.path).Replace('\', '/') })
+    if ($manifestRels.Count -eq 0) { throw 'source install manifest has no files' }
+    $expectedRels = @($manifestRels + @('scripts/install_manifest.json'))
+    foreach ($rel in $expectedRels) {
+        if ([string]::IsNullOrWhiteSpace($rel) -or $rel.StartsWith('/') -or $rel.StartsWith('\') -or $rel.Contains(':') -or $rel.Contains('..')) {
+            throw ('unsafe manifest path: ' + $rel)
+        }
+        $srcFile = Join-Path $sourceRoot ($rel -replace '/', '\')
+        $dstFile = Join-Path $stageDir ($rel -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $srcFile -PathType Leaf)) { throw ('manifest source file missing: ' + $rel) }
+        $dstParent = Split-Path -Parent $dstFile
+        if (-not (Test-Path -LiteralPath $dstParent)) { New-Item -ItemType Directory -Force -Path $dstParent | Out-Null }
+        Copy-Item -LiteralPath $srcFile -Destination $dstFile -Force
+    }
+    foreach ($must in @('SKILL.md','scripts\install_skill.ps1','scripts\install_manifest.json')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $stageDir $must))) { throw ('staged release incomplete: missing ' + $must) }
+    }
+    $expectedNorm = @($expectedRels | ForEach-Object { $_.ToLowerInvariant() } | Sort-Object -Unique)
+    $actualNorm = @(Get-ChildItem -LiteralPath $stageDir -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/').ToLowerInvariant() } | Sort-Object -Unique)
+    $manifestDiff = Compare-Object -ReferenceObject $expectedNorm -DifferenceObject $actualNorm
+    if ($null -ne $manifestDiff) {
+        $diffText = (($manifestDiff | Select-Object -First 8 | ForEach-Object { $_.InputObject }) -join ', ')
+        throw ('staged file set differs from install manifest: ' + $diffText)
+    }
+    Test-InstallManifest -Root $stageDir
+    Get-ChildItem -LiteralPath $stageDir -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $SkillDir -Recurse -Force }
+    Remove-Item -LiteralPath $stageDir -Recurse -Force
+    Write-Host ('[xyocr] skill copied from staged release tree to ' + $SkillDir)
+} elseif ($srcFull -ieq $dstFull) { Write-Host '[xyocr] installer is running from the installed skill directory; copy skipped.'; Test-InstallManifest -Root $SkillDir }
+if ($SkipCopy -and ($srcFull -ine $dstFull)) { Test-InstallManifest -Root $SkillDir }
 if (-not (Test-Path -LiteralPath (Join-Path $SkillDir 'SKILL.md'))) { throw ('SKILL.md missing in target skill directory: ' + $SkillDir) }
 $legacyRuntime = Join-Path $SkillDir 'scripts\runtime'
-if ((Test-Path -LiteralPath (Join-Path $SkillDir 'scripts\proxy.py')) -and (Test-Path -LiteralPath $legacyRuntime)) {
+if (Test-Path -LiteralPath $legacyRuntime) {
     Remove-Item -LiteralPath $legacyRuntime -Recurse -Force
     Write-Host '[xyocr] removed legacy scripts\runtime nested directory.'
 }
 
-$installVersion = '1.1.0'
 $ocrEngineName = 'RapidOCRLite'
 $ocrEngineVersion = '5.0.0a18'
 $ocrVersion = 'PP-OCRv6'
@@ -170,7 +271,7 @@ if ($null -ne $existingConfig) {
     # results, preflight state and unknown future fields). Only refresh the
     # fields owned by this installer and the install version stamp.
     $config = $existingConfig
-    $config.schemaVersion = 2
+    $config.schemaVersion = 3
     $config.installRoot = $InstallRoot
     $config.pythonExe = $venvPython
     $config.modelDir = $ModelDir
@@ -194,9 +295,18 @@ if ($null -ne $existingConfig) {
     if (-not ($config.PSObject.Properties.Name -contains 'ocrRecModel') -or [string]::IsNullOrWhiteSpace([string]$config.ocrRecModel)) { $config | Add-Member -NotePropertyName ocrRecModel -NotePropertyValue $ocrRecModel -Force }
     $config | Add-Member -NotePropertyName ocrEngine -NotePropertyValue $ocrEngineName -Force
     $config | Add-Member -NotePropertyName ocrEngineVersion -NotePropertyValue $ocrEngineVersion -Force
+    foreach ($nk in @('readingSchemaVersion','visionEnabled','raceWaitSec','visionHardTimeoutSec')) {
+        $present = $config.PSObject.Properties.Name -contains $nk
+        if (-not $present) {
+            if ($nk -eq 'readingSchemaVersion') { $config | Add-Member -NotePropertyName $nk -NotePropertyValue 'xyocr.reading.v2' -Force }
+            elseif ($nk -eq 'visionEnabled') { $config | Add-Member -NotePropertyName $nk -NotePropertyValue $true -Force }
+            elseif ($nk -eq 'raceWaitSec') { $config | Add-Member -NotePropertyName $nk -NotePropertyValue 3 -Force }
+            else { $config | Add-Member -NotePropertyName $nk -NotePropertyValue 15 -Force }
+        }
+    }
 } else {
     $config = [ordered]@{
-        schemaVersion = 2
+        schemaVersion = 3
         installRoot = $InstallRoot
         pythonExe = $venvPython
         modelDir = $ModelDir
@@ -217,8 +327,12 @@ if ($null -ne $existingConfig) {
         ocrPipeline = 'image_ocr'
         accoreConsoleExe = $AccoreConsoleExe
         drawTimeoutSec = 180
+        readingSchemaVersion = 'xyocr.reading.v2'
+        visionEnabled = $true
+        raceWaitSec = 3
+        visionHardTimeoutSec = 15
         firstRunState = [ordered]@{
-            schemaVersion = 1
+            schemaVersion = 2
             installMode = $installMode
             installedAt = $nowText
             installVersion = $installVersion
@@ -229,8 +343,11 @@ if ($null -ne $existingConfig) {
             accoreConsoleNeedsChoice = $false
             accoreConsoleCandidates = @()
             accoreConsoleSelectedBy = ''
+            accoreConsoleState = 'unknown'
+            accoreConsoleLastCheckedAt = $null
             drawingPreflightDone = $false
             drawingPreflightAt = $null
+            drawingPreflightExe = $null
             drawingPreflight = $null
             firstRunComplete = $false
         }
@@ -241,22 +358,43 @@ $cfgPath = Join-Path $SkillDir 'config.json'
 [IO.File]::WriteAllText($cfgPath, $cfgText + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ('[xyocr] config written: ' + $cfgPath)
 if ($null -ne $existingConfig) { Write-Host '[xyocr] existing config fields preserved on upgrade.' }
+$migrateScript = Join-Path $SkillDir 'scripts\upgrade_migrate.py'
+$newManifestPath = Join-Path $SkillDir 'scripts\install_manifest.json'
 $firstRunScript = Join-Path $SkillDir 'scripts\first_run.py'
-if (Test-Path -LiteralPath $firstRunScript) {
-    Write-Host '[xyocr] probing host environment and accoreconsole candidates ...'
-    & $venvPython $firstRunScript probe --config $cfgPath
-    if ($LASTEXITCODE -ne 0) { Write-Host '[xyocr] first-run probe returned nonzero; run first_run.py probe manually.' }
+if (-not (Test-Path -LiteralPath $migrateScript)) { throw ('upgrade_migrate.py missing: ' + $migrateScript) }
+if (-not (Test-Path -LiteralPath $firstRunScript)) { throw ('first_run.py missing: ' + $firstRunScript) }
+$oldManifestArg = Join-Path $env:TEMP ('xyocr-no-old-manifest-' + $PID + '.json')
+$oldConfigArg = Join-Path $env:TEMP ('xyocr-no-old-config-' + $PID + '.json')
+if (Test-Path -LiteralPath $oldManifestTmp) { $oldManifestArg = $oldManifestTmp }
+if (Test-Path -LiteralPath $oldConfigTmp) { $oldConfigArg = $oldConfigTmp }
+Write-Host '[xyocr] migrating legacy owned files and config ...'
+& $venvPython $migrateScript migrate --skill-dir $SkillDir --new-manifest $newManifestPath --old-manifest $oldManifestArg --config $cfgPath --old-config $oldConfigArg --install-version $installVersion --log-dir (Join-Path $InstallRoot 'logs')
+Assert-NativeSuccess 'upgrade migration' $LASTEXITCODE
+
+Write-Host '[xyocr] probing host environment and accoreconsole candidates ...'
+& $venvPython $firstRunScript probe --preserve-accore --config $cfgPath
+Assert-NativeSuccess 'first-run probe' $LASTEXITCODE
+
+Write-Host '[xyocr] verifying/downloading Apache-2.0 PP-OCRv6 model files ...'
+& $venvPython $firstRunScript models --config $cfgPath
+Assert-NativeSuccess 'model verification' $LASTEXITCODE
+
+if ((Test-Path -LiteralPath $migrateScript) -and (Test-Path -LiteralPath $oldConfigTmp)) {
+    Write-Host '[xyocr] cleaning legacy PP-OCRv5 model entries after new-model verification ...'
+    & $venvPython $migrateScript cleanup-models --old-config $oldConfigTmp --new-config $cfgPath --log-dir (Join-Path $InstallRoot 'logs')
+    Assert-NativeSuccess 'legacy model cleanup' $LASTEXITCODE
 }
-if (Test-Path -LiteralPath $firstRunScript) {
-    Write-Host '[xyocr] verifying/downloading Apache-2.0 PP-OCRv6 model files ...'
-    & $venvPython $firstRunScript models --config $cfgPath
-    if ($LASTEXITCODE -ne 0) { Write-Host '[xyocr] model verification returned nonzero; rerun first_run.py models --config <config.json> when online.' }
-}
+
+& $venvPython $firstRunScript prepare-ocr --config $cfgPath
+Assert-NativeSuccess 'prepare-ocr' $LASTEXITCODE
+
+if (Test-Path -LiteralPath $oldManifestTmp) { Remove-Item -LiteralPath $oldManifestTmp -Force -ErrorAction SilentlyContinue }
+if (Test-Path -LiteralPath $oldConfigTmp) { Remove-Item -LiteralPath $oldConfigTmp -Force -ErrorAction SilentlyContinue }
 
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
-Write-Host '[xyocr] v1.1.0: RapidOCRLite (native PP-OCRv6) replaces the PaddleOCR runtime; same-file SHA-256 cache, --parcel / --page selective OCR.'
+Write-Host '[xyocr] v1.2.0: OCR token evidence + model reading_submit, scope-aware review/confirm cache, background OCR job, AutoCAD state machine.'
 Write-Host '[xyocr] INSTALL_OK'
-Write-Host '[xyocr] image-OCR pipeline: in-process, no loopback HTTP service.'
+Write-Host '[xyocr] image-OCR evidence pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'
-Write-Host 'Then select the xyocr skill in WorkBuddy with ANY chat model; OCR runs locally in the ocr_call.py process.'
+Write-Host 'Then select the xyocr skill in WorkBuddy; the skill starts ocr_job.py for local OCR evidence.'

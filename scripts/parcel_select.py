@@ -100,25 +100,74 @@ def parcel_summary(p):
 
 
 def select_subset(doc, matched, criterion, source_saved_to=None):
-    """Return a copy with points/parcels restricted to matched parcels; keep original global orders."""
+    """Return a deep copy restricted to matched parcels; keep original global orders."""
     ids = {str(p.get('id')) for p in matched}
-    out = dict(doc)
-    for k in ('ok', 'saved_to', 'summary'): out.pop(k, None)
-    pts = [p for p in doc.get('points', []) if str(p.get('parcel_id')) in ids]
-    parcels = [p for p in doc.get('parcels', []) if str(p.get('id')) in ids]
+    out = copy.deepcopy(doc)
+    for k in ('ok', 'saved_to', 'summary', 'review_token', 'confirmation',
+              'last_diff', 'derived_from', 'revision_parent',
+              'preauthorize_ready', 'preauthorization'):
+        out.pop(k, None)
+    pts = [p for p in (doc.get('points') or []) if str(p.get('parcel_id')) in ids]
+    parcels = [p for p in (doc.get('parcels') or []) if str(p.get('id')) in ids]
     if not pts: raise ValueError('matched parcels contain no points')
     if not parcels: raise ValueError('document has no parcel metadata to select from')
-    out['points'] = pts
-    out['parcels'] = parcels
+    out['points'] = copy.deepcopy(pts)
+    out['parcels'] = copy.deepcopy(parcels)
+    sel_pages = {int(p.get('page') or 0) for p in pts}
+    sel_point_ids = {str(p.get('point_id')) for p in pts}
+    kept_issues = []
+    for it in doc.get('issues') or []:
+        if not isinstance(it, dict):
+            continue
+        q = copy.deepcopy(it)
+        par = it.get('parcel_id'); pid = it.get('point_id'); pg = it.get('page')
+        keep = False; scope = 'selected'
+        if par is not None:
+            keep = str(par) in ids
+        elif pid is not None:
+            if str(pid) in sel_point_ids:
+                keep = True
+            elif pg is not None and int(pg) in sel_pages:
+                keep = True; scope = 'related_page'
+            elif pg is None:
+                keep = True; scope = 'document'
+        elif pg is not None:
+            keep = int(pg) in sel_pages
+        else:
+            keep = True; scope = 'document'
+        if keep:
+            q['scope'] = scope
+            if scope != 'selected':
+                q['related_parcel_ids'] = list(ids)
+            kept_issues.append(q)
+    out['issues'] = kept_issues
     new_pages = []
     by_page = {}
-    for p in pts: by_page[p.get('page', 0)] = by_page.get(p.get('page', 0), 0) + 1
-    for pg in doc.get('pages', []):
-        q = dict(pg); q['points_count'] = by_page.get(pg.get('page', 0), 0); new_pages.append(q)
+    for p in pts:
+        by_page[int(p.get('page') or 0)] = by_page.get(int(p.get('page') or 0), 0) + 1
+    for pg in doc.get('pages') or []:
+        page_no = int(pg.get('page') or 0)
+        if page_no not in sel_pages:
+            continue
+        q = copy.deepcopy(pg); q['points_count'] = by_page.get(page_no, 0); new_pages.append(q)
     out['pages'] = new_pages
+    page_index = []
+    for pg in new_pages:
+        page_no = int(pg.get('page') or 0)
+        hits = [p for p in parcels if page_no in (p.get('pages') or [p.get('page', 0)])]
+        if hits:
+            page_index.append({'page': page_no, 'parcel_ids': [p.get('id') for p in hits],
+                               'roles': {str(p.get('id')): ('start' if page_no == (p.get('pages') or [p.get('page', 0)])[0] else 'continue') for p in hits}})
+    out['page_index'] = page_index
     out['source_saved_to'] = source_saved_to or doc.get('saved_to')
-    out['selection'] = {'criterion': str(criterion), 'matched_parcel_ids': [p.get('id') for p in parcels], 'matched_count': len(parcels), 'source_points_total': len(doc.get('points', []))}
+    out['selection'] = {'criterion': str(criterion), 'matched_parcel_ids': [p.get('id') for p in parcels],
+                        'matched_count': len(parcels), 'source_points_total': len(doc.get('points', []))}
     m = copy.deepcopy(doc.get('meta') or {})
     m['parcel_count'] = len(parcels); m['selected_parcel_count'] = len(parcels); m['selected_points_count'] = len(pts)
     out['meta'] = m
+    try:
+        from review_state import refresh_review_state
+        refresh_review_state(out)
+    except Exception:
+        pass
     return out

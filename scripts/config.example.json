@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "installRoot": "D:\\xyocr-runtime",
   "pythonExe": "D:\\xyocr-runtime\\venv\\Scripts\\python.exe",
   "modelDir": "D:\\xyocr-runtime\\models\\ppocrv6",
-  "outputDir": "D:\\xyocr-runtime\\output",
+  "outputDir": "D:\\xyocr-runtime\\objects",
   "logDir": "D:\\xyocr-runtime\\logs",
   "modelSource": "ModelScope RapidAI/RapidOCR v3.10.0",
   "ocrEngine": "RapidOCRLite",
@@ -19,5 +19,9 @@
   "ocrDetLimitSideLen": 960,
   "ocrDetLimitType": "max",
   "ocrRecBatchSize": 16,
-  "ocrPipeline": "image_ocr"
+  "ocrPipeline": "image_ocr",
+  "readingSchemaVersion": "xyocr.reading.v2",
+  "visionEnabled": true,
+  "raceWaitSec": 3,
+  "visionHardTimeoutSec": 15
 }

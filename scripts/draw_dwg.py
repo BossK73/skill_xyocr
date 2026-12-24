@@ -20,7 +20,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from service_ctl import load_config, default_config_path, detect_accoreconsole, restore_filedia
+from service_ctl import load_config, default_config_path, restore_filedia, sync_accoreconsole, accoreconsole_status
+from path_util import ascii_tmpdir
+import result_store
 from parcel_select import match_parcels, parcel_summary
 from artifact_store import review_token, copy_paths_to_dir, audit_log, default_delivery_dir
 from review_state import open_issues, issue_brief
@@ -181,21 +183,7 @@ def choose_output(output_arg, base, drawings_dir):
 
 def _ascii_tmpdir(prefix='xyocr_draw_'):
     """Create a temp directory whose full path is pure ASCII for accoreconsole."""
-    bases = []
-    try: bases.append(tempfile.gettempdir())
-    except Exception: pass
-    for key in ('SystemRoot', 'ProgramData'):
-        v = os.environ.get(key)
-        if v: bases.append(str(Path(v) / 'Temp'))
-    for base in bases:
-        try:
-            if not str(base).isascii(): continue
-            p = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base)))
-            if str(p).isascii(): return p
-            shutil.rmtree(str(p), ignore_errors=True)
-        except Exception:
-            continue
-    raise RuntimeError('No writable ASCII-only temp directory available for drawing')
+    return ascii_tmpdir(prefix)
 
 
 def _lisp_str(value):
@@ -221,31 +209,53 @@ def main(argv=None):
         ap.add_argument('--deliver-dir', default=None, help='directory for final DWG/DXF (default: result deliver_dir, else WorkBuddy session workspace = cwd)')
         ap.add_argument('--order', default=None, help='comma-separated order values to keep; parcel membership is preserved')
         ap.add_argument('--parcel', default=None, help='parcel criterion: ordinal (第一块), parcel_01, name substring, point-id, or area (23.87亩)')
-        ap.add_argument('--confirm-token', default=None, help='REQUIRED except for user-preauthorized ready results: review_token from ocr_call.py/review_result.py; pass after the user explicitly confirms')
+        ap.add_argument('--confirm-token', default=None, help='REQUIRED except for a user-preauthorized ready result: review_token from reading_submit.py/review_result.py/confirm_result.py; pass after the user explicitly confirms')
         ap.add_argument('--copy-to', default=None, help='also copy resulting DWG+DXF to this directory (user-requested extra location)')
         args = ap.parse_args(argv)
         cfg = load_config(args.config or default_config_path())
         _configure(cfg)
+        # Every entry syncs the AutoCAD state machine; this never blocks OCR.
+        ac = sync_accoreconsole(cfg, save=True)
         fr = cfg.get('firstRunState')
-        if isinstance(fr, dict) and not fr.get('drawingPreflightDone'):
-            return json.dumps(_result(False, error='DRAWING_PREFLIGHT_REQUIRED: 首次绘图前尚未完成 AutoCAD 选项预检', needs_drawing_preflight=True, hint='请先运行 python scripts/first_run.py preflight；通过后 drawingPreflightDone 才会置为 true。'), ensure_ascii=False)
+        if not ac.get('selected'):
+            msg = ('NEEDS_USER_CHOICE: 检测到多个 accoreconsole.exe，请让用户选择并运行 first_run.py select-accore <path>'
+                   if ac.get('needs_user_choice') else 'accoreconsole.exe not found')
+            return json.dumps(_result(False, error=msg, autocad=ac, needs_user_choice=bool(ac.get('needs_user_choice')),
+                                      candidates=ac.get('candidates') if ac.get('needs_user_choice') else None,
+                                      hint=ac.get('next_action') or 'install AutoCAD or set accoreConsoleExe in config.json'), ensure_ascii=False)
+        preflight_ok = isinstance(fr, dict) and bool(fr.get('drawingPreflightDone'))
+        pf_exe = str(fr.get('drawingPreflightExe') or '') if isinstance(fr, dict) else ''
+        if preflight_ok and pf_exe and os.path.normcase(pf_exe) != os.path.normcase(str(cfg.get('accoreConsoleExe') or '')):
+            preflight_ok = False
+        if not preflight_ok:
+            return json.dumps(_result(False, error='DRAWING_PREFLIGHT_REQUIRED: 首次绘图前尚未完成 AutoCAD 选项预检', needs_drawing_preflight=True, autocad=ac, hint='请先运行 python scripts/first_run.py preflight；通过后 drawingPreflightDone 才会置为 true。'), ensure_ascii=False)
         data, by_order = load_points_by_order(args.input)
-        # User preauthorization (explicit in their opening message): only a ready
-        # result with no open issue may draw without another confirmation token.
-        preauthorized_ready = bool(data.get('preauthorize_ready')) and not open_issues(data)
+        # A final drawing needs the current review_token.  The documented exception
+        # (restored from 1.0.x/1.1.0): the user explicitly preauthorized at the start
+        # and the current revision has no open issue.  The authorization is recorded
+        # in doc['preauthorization'] with a receipt file.
+        preauthorized_ready = result_store.preauthorization_allows(data)
+        expected_token = review_token(data)
+        supplied_token = str(args.confirm_token or '').strip()
+        if not result_store.is_current_revision(Path(cfg['outputDir']), data, args.input):
+            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: 该文件不是其 scope 的当前修订；请重新展示当前修订并取得新确认。',
+                                      needs_confirmation=True, review_token=expected_token,
+                                      hint='重新运行 review_result.py --input <当前当前修订 JSON> 并再次向用户确认。'), ensure_ascii=False)
         if not preauthorized_ready:
-            expected_token = review_token(data)
-            supplied_token = str(args.confirm_token or '').strip()
             if not supplied_token:
-                return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 ocr_call 的 summary/parcels/points；有 issue 时也逐条列出。用户明确确认后传 review_token。若用户开头已明确预授权无存疑即画，则 ocr_call 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
+                return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。若用户本轮开头已明确预授权无存疑即画，reading_submit/ocr_job autoread 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
             if supplied_token != expected_token:
                 return json.dumps(_result(False, error='确认令牌无效：结果已变化，请重新展示最新结果并取得用户确认', needs_confirmation=True, hint='重新展示最新识别结果，用户确认后使用新 review_token。', review_token=expected_token), ensure_ascii=False)
-        # A matching token means the user confirmed the displayed result. An issue that
-        # the user explicitly confirms is a false alarm is accepted; no patch is required.
+        # Valid token (or a recorded user preauthorization for a ready, no-open-issue
+        # result) => record the receipt and update the confirmed index before drawing.
+        try:
+            result_store.confirm_result(Path(cfg['outputDir']), args.input,
+                                         token=None if preauthorized_ready else supplied_token,
+                                         note='preauthorized ready result' if preauthorized_ready else 'draw_dwg confirmation')
+        except Exception as exc:
+            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: ' + str(exc), needs_confirmation=True, review_token=expected_token), ensure_ascii=False)
         swap_xy = bool(cfg.get('swapXY', True))
-        accore = detect_accoreconsole(cfg, save=True)
-        if not accore:
-            return json.dumps(_result(False, error='accoreconsole.exe not found', hint='AutoCAD was not found. Install AutoCAD or set accoreConsoleExe in config.json; the skill auto-detects AutoCAD before OCR.'), ensure_ascii=False)
+        accore = str(cfg.get('accoreConsoleExe') or '')
         wanted = _parse_order_filter(args.order)
         if args.parcel:
             matches = match_parcels(data, args.parcel)
@@ -330,6 +340,11 @@ def main(argv=None):
         filedia_restore = restore_filedia(accore, template, timeout=90, work_dir=temp_root)
         if not (filedia_restore or {}).get('ok'):
             log_line('FILEDIA_RESTORE_FAILED source=draw value=%s error=%s' % ((filedia_restore or {}).get('value', ''), (filedia_restore or {}).get('error', '')))
+            filedia_retry = restore_filedia(accore, template, timeout=90, work_dir=temp_root)
+            if (filedia_retry or {}).get('ok'):
+                filedia_restore = filedia_retry
+            else:
+                filedia_restore = filedia_retry or filedia_restore
         stdout = (proc.stdout or b'').decode('utf-8', 'replace')
         details = []; total_drawn = 0; bad = []
         for gi, (g, stf) in enumerate(zip(groups, status_files), 1):
@@ -359,6 +374,14 @@ def main(argv=None):
         result['filedia_restored'] = bool((filedia_restore or {}).get('ok'))
         if filedia_restore and not filedia_restore.get('ok'):
             result['filedia_restore_error'] = filedia_restore.get('error', '')
+        if not result['filedia_restored']:
+            # FILEDIA must be restored to 1 for the user's normal AutoCAD use.
+            # Do not report a usable success if both attempts failed (exit code 1).
+            result['ok'] = False
+            result['error'] = ('FILEDIA_NOT_RESTORED: AutoCAD FILEDIA could not be restored to 1: '
+                               + str((filedia_restore or {}).get('error', '')))
+            result['hint'] = 'DWG/DXF were written, but check FILEDIA=1 in AutoCAD before continuing.'
+            return json.dumps(result, ensure_ascii=False)
         if args.copy_to:
             try:
                 result['copy_to'] = {'directory': str(Path(args.copy_to).expanduser().resolve()), 'files': copy_paths_to_dir([dwg_path, dxf_path], args.copy_to)}
@@ -389,4 +412,9 @@ def main(argv=None):
 if __name__ == '__main__':
     try: sys.stdout.reconfigure(encoding='utf-8')
     except Exception: pass
-    print(main())
+    _out = main()
+    print(_out)
+    try:
+        sys.exit(0 if json.loads(_out).get('ok') else 1)
+    except Exception:
+        sys.exit(1)

@@ -12,6 +12,7 @@ $fontPath = Join-Path $Root 'fonts\Barlow-Bold.ttf'
 $fullOut  = Join-Path $Root 'build\xyocr-avatar-1536.png'
 $finalOut = Join-Path $Root 'xyocr-avatar-512.png'
 $buildDir = Join-Path $Root 'build'
+$logDir   = Join-Path (Split-Path -Parent $Root) 'logs'
 if (-not (Test-Path -LiteralPath $buildDir)) { New-Item -ItemType Directory -Path $buildDir -Force | Out-Null }
 
 $W = 1536; $H = 1536
@@ -108,3 +109,6 @@ Write-Output ('FONT=' + $fam.Name)
 Write-Output ('TEXTWIN=' + [math]::Round($b.Width,1) + 'x' + [math]::Round($b.Height,1) + ' CAPH=' + [math]::Round($capH,1))
 Write-Output 'FULL=build\xyocr-avatar-1536.png'
 Write-Output 'FINAL=xyocr-avatar-512.png 512x512'
+if (-not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+$logLine = '[' + (Get-Date).ToString('o') + '] LOGO_OK font=' + $fam.Name + ' full=build\xyocr-avatar-1536.png final=xyocr-avatar-512.png 512x512'
+Add-Content -LiteralPath (Join-Path $logDir 'logo_build.log') -Value $logLine -Encoding UTF8
