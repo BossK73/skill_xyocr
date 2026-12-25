@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Offline tests for 1.0.x/1.1.0 -> 1.2.0 upgrade cleanup, config migration, model cleanup."""
+"""Offline tests for 1.0.x/1.1.0 -> 1.2.1 upgrade cleanup, config migration, model cleanup."""
 from __future__ import annotations
 import json
 import sys
@@ -72,7 +72,7 @@ def test_config_migration():
         _write(cfgp, json.dumps(old))
         oldp = Path(t) / "old-config.json"
         _write(oldp, json.dumps(old))
-        r = um.migrate_config(cfgp, oldp, "1.2.0")
+        r = um.migrate_config(cfgp, oldp, "1.2.1")
         assert r["migrated"]
         new = json.loads(cfgp.read_text(encoding="utf-8"))
         assert new["schemaVersion"] == 3 and new["readingSchemaVersion"] == "xyocr.reading.v2"
@@ -82,7 +82,7 @@ def test_config_migration():
         assert new["firstRunState"]["drawingPreflightDone"] is False, "preflight re-required after migration"
         assert new["firstRunState"]["hostProbeDone"] is True
         assert "accoreConsoleNeedsChoice" not in new
-        r2 = um.migrate_config(cfgp, oldp, "1.2.0")
+        r2 = um.migrate_config(cfgp, oldp, "1.2.1")
         new2 = json.loads(cfgp.read_text(encoding="utf-8"))
         for k in ("customFutureField", "cpuThreads", "firstRunState"):
             if k == "firstRunState":

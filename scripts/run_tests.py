@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Offline OCR evidence benchmark over the de-identified synthetic test matrix.
 
-1.2.0 has no coordinate parser: this runner verifies that raw OCR token evidence
+Current xyocr has no coordinate parser: this runner verifies that raw OCR token evidence
 contains the expected coordinate numbers (value recall), not semantic pairing.
 No network is used; results are written to logs/tests (build-stage only).
 """

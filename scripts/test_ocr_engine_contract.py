@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Contract test for the 1.2.0 OCR token evidence layer (no OCR inference, no network)."""
+"""Contract test for the 1.2.1 OCR token evidence layer (no OCR inference, no network)."""
 from __future__ import annotations
 import json
 import os

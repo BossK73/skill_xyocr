@@ -2,19 +2,22 @@
 # -*- coding: utf-8 -*-
 """OCR evidence job controller: prepare / run / status / wait / cancel / tokens / vision-request.
 
-`prepare` only writes a queued job state.  The main agent launches the independent
-OCR process with WorkBuddy Bash run_in_background=true: `ocr_job.py run <job_id>`.
-This module never spawns a detached subprocess itself (WorkBuddy sandbox blocks it).
-State files are written atomically with os.replace.
+`prepare` only writes a queued job state.  The main agent starts the OCR worker
+as a WorkBuddy-managed background Bash task (run_in_background=true) with
+`ocr_job.py run <job_id>`, then waits with `wait-trusted` in another foreground
+Bash call.  This module never spawns child processes.  The legacy `launch`
+subcommand is a deprecated, side-effect-free compatibility reply only.  State
+files are written atomically with os.replace.
 """
 from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import time
-import subprocess
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +28,8 @@ JOB_SCHEMA = "xyocr.job.v1"
 TERMINAL = ("evidence_ready", "failed", "cancelled")
 OCR_WAIT_SAFETY_MS = 120000
 OCR_STALL_MS = 20000
+OCR_START_GRACE_MS = 30000
+OCR_HEARTBEAT_MS = 2000
 VISION_MAX_SIDE = 2000
 
 
@@ -90,6 +95,25 @@ def _pid_alive(pid, create_time=None):
         return False
 
 
+def _heartbeat_epoch(job_dir, state):
+    """Return the heartbeat epoch only when its pid matches the state pid."""
+    try:
+        hb = read_json(Path(job_dir) / "worker.heartbeat.json")
+        if state.get("pid") is None or str(hb.get("pid")) != str(state.get("pid")):
+            return None
+        epoch = float(hb.get("epoch"))
+        return epoch if math.isfinite(epoch) else None
+    except Exception:
+        return None
+
+
+def _heartbeat_age_ms(job_dir, state):
+    epoch = _heartbeat_epoch(job_dir, state)
+    if epoch is None:
+        return None
+    return max(0, int(round((time.time() - epoch) * 1000.0)))
+
+
 def _scope_request(selected_pages):
     sp = sorted({int(x) for x in (selected_pages or [])})
     return request_scope(sp) if sp else request_scope(None)
@@ -114,6 +138,11 @@ def _job_payload(state, job_dir):
     out["vision_reading"] = str(vp) if vp.is_file() else None
     out["autoread_ready"] = state.get("autoread_ready")
     out["autoread_reason"] = state.get("autoread_reason")
+    pid = state.get("pid")
+    out["worker_alive"] = bool(pid is not None and _pid_alive(pid, state.get("create_time")))
+    out["heartbeat_age_ms"] = _heartbeat_age_ms(job_dir, state)
+    if state.get("worker_started_at_epoch") is not None:
+        out["worker_started_at_epoch"] = state.get("worker_started_at_epoch")
     return out
 
 
@@ -190,17 +219,21 @@ def cmd_prepare(cfg, args):
                             and str(st.get("scope_key") or "") == scope_key(scope)
                             and str(rec.get("input_sha256") or "").lower() == sha
                             and str(rec.get("scope_key") or "") == scope_key(scope))
-            if same_key and ((st.get("state") == "queued" and not st.get("pid")) or
-                             (st.get("state") in ("rendering", "ocr") and _pid_alive(st.get("pid"), st.get("create_time")))):
-                return _job_payload(st, jd_old)
-            if same_key and st.get("state") == "evidence_ready" and not args.force and Path(st.get("evidence_json") or "").is_file():
-                # The by_key shortcut must honour the same version gate as the
-                # evidence path: changed ocrDpi/model/engine/schema or page scope
-                # must produce a new OCR job instead of reusing old evidence.
-                from ocr_evidence import evidence_cached_ok
-                ev_old = read_json(Path(st.get("evidence_json") or ""))
-                if evidence_cached_ok(ev_old, cfg, sha, selected):
+            if same_key:
+                live_pid = bool(st.get("pid")) and _pid_alive(st.get("pid"), st.get("create_time"))
+                if st.get("state") == "queued" and not st.get("pid") and not args.force:
                     return _job_payload(st, jd_old)
+                if st.get("state") in ("queued", "rendering", "ocr") and live_pid:
+                    # A live worker must never be duplicated, even with --force.
+                    return _job_payload(st, jd_old)
+                if st.get("state") == "evidence_ready" and not args.force and Path(st.get("evidence_json") or "").is_file():
+                    # The by_key shortcut must honour the same version gate as the
+                    # evidence path: changed ocrDpi/model/engine/schema or page scope
+                    # must produce a new OCR job instead of reusing old evidence.
+                    from ocr_evidence import evidence_cached_ok
+                    ev_old = read_json(Path(st.get("evidence_json") or ""))
+                    if evidence_cached_ok(ev_old, cfg, sha, selected):
+                        return _job_payload(st, jd_old)
         except Exception:
             pass
     evidence_dir = Path(cfg["outputDir"]) / "evidence" / (str(sha)[:12] + "-" + scope_slug(scope).replace(":", "-"))
@@ -267,8 +300,37 @@ def cmd_prepare(cfg, args):
     return out
 
 
+def _start_worker_heartbeat(job_dir):
+    """Write a worker-only heartbeat file; never touches state.json from a thread."""
+    stop = threading.Event()
+    hb = Path(job_dir) / "worker.heartbeat.json"
+
+    def write_once():
+        try:
+            atomic_write_json(hb, {"pid": os.getpid(), "epoch": time.time()})
+        except Exception:
+            pass
+
+    def beat():
+        while not stop.wait(OCR_HEARTBEAT_MS / 1000.0):
+            write_once()
+
+    write_once()  # immediate first beat in the main thread
+    threading.Thread(target=beat, name="xyocr-heartbeat", daemon=True).start()
+    return stop
+
+
 def cmd_run(cfg, args):
     job_dir = _job_dir_from_arg(cfg, args.job_id)
+    stop = _start_worker_heartbeat(job_dir)
+    try:
+        return _cmd_run_lifecycle(cfg, args, job_dir)
+    finally:
+        stop.set()
+
+
+def _cmd_run_lifecycle(cfg, args, job_dir):
+    """Run the first OCR pass and then all automatic retries; heartbeat is active."""
     st = _read_state(job_dir) or {}
     if st.get("state") == "evidence_ready":
         out = _job_payload(st, job_dir); out["already_done"] = True; return out
@@ -326,64 +388,15 @@ def cmd_run(cfg, args):
 
 
 def cmd_launch(cfg, args):
-    """Start the OCR run worker detached and return immediately.
-
-    This is what makes the early-vision gate possible: the main
-    agent can start OCR, wait briefly for a trusted OCR result, and if none is
-    there in time start the Viewimage subagent while the OCR worker keeps
-    running.  The worker is the same `ocr_job.py run <job_id>` CLI.
-    """
-    job_dir = _job_dir_from_arg(cfg, args.job_id)
-    st = _dead_state(job_dir, _read_state(job_dir) or {})
-    if st.get("pid") and _pid_alive(st.get("pid"), st.get("create_time")):
-        out = _job_payload(st, job_dir); out["already_running"] = True; return out
-    if st.get("state") == "evidence_ready":
-        out = _job_payload(st, job_dir); out["already_done"] = True; return out
-    if st.get("state") in ("failed", "cancelled"):
-        out = _job_payload(st, job_dir); out["ok"] = False
-        out["error"] = st.get("error") or ("job is " + str(st.get("state")))
-        return out
-    cfgp = str(cfg.get("_configPath") or "")
-    if not cfgp or not Path(cfgp).is_file():
-        return {"ok": False, "job_id": args.job_id,
-                "error": "launch needs an existing config file (--config); falling back to foreground run is required"}
-    st["launched_at_epoch"] = time.time()
-    st["launched_at"] = now_iso()
-    _write_state(job_dir, st)
-    logp = job_dir / "worker.log"
-    # Do NOT combine DETACHED_PROCESS with CREATE_NO_WINDOW: Windows ignores
-    # CREATE_NO_WINDOW when DETACHED_PROCESS is present, which made a console
-    # window pop up for every OCR run.  CREATE_NO_WINDOW alone is enough.
-    flags = int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) or 0)
-    flags |= int(getattr(subprocess, "CREATE_NO_WINDOW", 0) or 0)
-    worker_exe = sys.executable
-    if os.name == "nt":
-        pyw = Path(sys.executable).with_name("pythonw.exe")
-        if pyw.is_file():
-            worker_exe = str(pyw)
-    try:
-        with open(logp, "ab") as logf:
-            proc = subprocess.Popen(
-                [worker_exe, str(Path(__file__).resolve()), "run", str(args.job_id), "--config", cfgp],
-                stdin=subprocess.DEVNULL, stdout=logf, stderr=logf,
-                close_fds=True, creationflags=flags)
-    except Exception as exc:
-        cur = _read_state(job_dir) or st
-        cur["state"] = "failed"; cur["stage"] = "failed"
-        cur["error"] = "worker launch failed: " + type(exc).__name__ + ": " + str(exc)
-        try: _write_state(job_dir, cur)
-        except Exception: pass
-        return {"ok": False, "job_id": args.job_id, "error": cur["error"],
-                "hint": "use foreground ocr_job.py run <job_id>"}
-    cur = _read_state(job_dir) or st
-    out = _job_payload(cur, job_dir)
-    out.update({"launched": True, "worker_pid": proc.pid, "worker_log": str(logp)})
-    return out
+    """Deprecated compatibility stub: never starts a process or writes state."""
+    return {"ok": False, "deprecated": True, "job_id": args.job_id,
+            "error": "1.2.1: launch removed; use WorkBuddy Bash run_in_background=true with ocr_job.py run",
+            "hint": "ocr_job.py run <job_id> --config <cfg>"}
 
 
 def _trusted_ocr_state(st):
     return (st.get("state") == "evidence_ready"
-            and bool(st.get("autoread_ready"))
+            and st.get("autoread_ready") is True
             and (st.get("evidence_issue_count") or 0) == 0)
 
 
@@ -404,38 +417,37 @@ def cmd_wait_trusted(cfg, args):
     """Wait for an OCR event instead of a fixed timer.
 
     ocr_trusted: first-pass auto reading is trustworthy -> no vision subagent.
-    launch_vision: first OCR pass is NOT auto-trustworthy -> start the vision
-    subagent right now; OCR keeps its own rotate/upscale retries in parallel.
+    ocr_not_started: no worker pid appeared during the startup grace -> do not
+    start vision; the main agent runs the same job in the foreground.
+    launch_vision: a live OCR worker's first pass is NOT auto-trustworthy ->
+    start the vision subagent right now; OCR keeps its rotate/upscale retries.
     There is no normal fixed deadline: --timeout-ms is only a safety cap and
-    --stall-ms is an inactivity watchdog.  A worker that stops reporting page
-    progress immediately yields launch_vision instead of waiting forever.
+    --stall-ms is an inactivity watchdog once a worker pid has been seen.  A
+    healthy worker refreshes worker.heartbeat.json even while it is loading.
     """
     job_dir = _job_dir_from_arg(cfg, args.job_id)
     raw_timeout = getattr(args, "timeout_ms", None)
     timeout_ms = OCR_WAIT_SAFETY_MS if raw_timeout is None else int(raw_timeout)
     raw_stall = getattr(args, "stall_ms", None)
     stall_ms = OCR_STALL_MS if raw_stall is None else int(raw_stall)
-    st = _read_state(job_dir) or {}
-    try:
-        started = float(st.get("launched_at_epoch"))
-    except Exception:
-        started = time.time()
-    deadline = time.time() + max(0.0, float(timeout_ms)) / 1000.0
-    try:
-        last_change = (job_dir / "state.json").stat().st_mtime
-    except Exception:
-        last_change = time.time()
+    raw_startup = getattr(args, "startup_ms", None)
+    startup_ms = OCR_START_GRACE_MS if raw_startup is None else int(raw_startup)
+    waited_from = time.monotonic()
+    deadline = waited_from + max(0.0, float(timeout_ms)) / 1000.0
+    worker_seen = False
     last_sig = None
+    last_change = waited_from
     while True:
         st = _dead_state(job_dir, _read_state(job_dir) or {})
         if _trusted_ocr_state(st):
             out = _job_payload(st, job_dir)
             out.update({"event": "ocr_trusted", "trusted": True, "timed_out": False})
             return out
+        worker_seen = bool(worker_seen or st.get("pid"))
         if st.get("state") in ("failed", "cancelled"):
             out = _launch_vision_payload(cfg, job_dir, st)
             out.update({"timed_out": False, "ocr_state": st.get("state"),
-                        "ocr_signal": "ocr_failed"})
+                        "ocr_signal": "ocr_failed", "worker_seen": worker_seen})
             return out
         if st.get("state") == "evidence_ready" and st.get("autoread_ready") is False:
             # The FIRST OCR PASS has completed and its deterministic auto-reading
@@ -445,30 +457,54 @@ def cmd_wait_trusted(cfg, args):
             out = _launch_vision_payload(cfg, job_dir, st)
             out.update({"timed_out": False, "ocr_retry_done": bool(st.get("auto_retry_done")),
                         "ocr_retries_in_progress": not bool(st.get("auto_retry_done")),
-                        "ocr_signal": "first_pass_untrusted"})
+                        "ocr_signal": "first_pass_untrusted", "worker_seen": worker_seen})
             return out
         if st.get("state") == "evidence_ready" and st.get("auto_retry_done"):
             # Legacy states without an autoread_ready boolean: all retries done.
             out = _launch_vision_payload(cfg, job_dir, st)
             out.update({"timed_out": False, "ocr_retry_done": True,
-                        "ocr_signal": "retries_untrusted"})
+                        "ocr_signal": "retries_untrusted", "worker_seen": worker_seen})
             return out
-        sig = (st.get("state"), st.get("updated_at"),
-               st.get("autoread_ready"), st.get("auto_retry_done"),
-               (st.get("ocr_progress") or {}).get("pages_done"))
+        now = time.monotonic()
+        if not worker_seen and now - waited_from >= max(0, startup_ms) / 1000.0:
+            out = _job_payload(st, job_dir)
+            out.update({"ok": False, "event": "ocr_not_started",
+                        "ocr_signal": "worker_not_started", "timed_out": False,
+                        "ocr_state": st.get("state"), "worker_seen": False,
+                        "elapsed_ms": int(round((now - waited_from) * 1000)),
+                        "hint": "OCR worker did not start; run the same job in the foreground: "
+                                "ocr_job.py run <job_id> --config <cfg>"})
+            return out
+        # Any state field change or a heartbeat whose pid matches state.pid resets
+        # the inactivity clock.  The budget is monotonic and local to this wait.
+        sig = (json.dumps(st, sort_keys=True, ensure_ascii=False),
+               _heartbeat_epoch(job_dir, st))
         if sig != last_sig:
             last_sig = sig
-            last_change = time.time()
-        if stall_ms > 0 and time.time() - last_change >= stall_ms / 1000.0:
+            last_change = now
+        worker_alive = bool(st.get("pid") is not None and _pid_alive(st.get("pid"), st.get("create_time")))
+        if worker_seen and worker_alive and stall_ms > 0 and now - last_change >= stall_ms / 1000.0:
             out = _launch_vision_payload(cfg, job_dir, st)
             out.update({"timed_out": False, "ocr_signal": "stalled",
-                        "stalled_ms": int((time.time() - last_change) * 1000)})
+                        "stalled_ms": int((now - last_change) * 1000),
+                        "ocr_alive": True, "worker_seen": True})
             return out
-        if time.time() >= deadline:
+        if now >= deadline:
+            if not worker_seen:
+                # Safety timeout before the startup grace: never grant vision
+                # permission and never claim the worker failed.  Retry waiting
+                # or use the foreground run fallback.
+                out = _job_payload(st, job_dir)
+                out.update({"event": "timeout", "timed_out": True,
+                            "needs_main_vision": False, "ocr_signal": "safety_timeout",
+                            "worker_seen": False,
+                            "elapsed_ms": int(round((now - waited_from) * 1000))})
+                return out
             out = _launch_vision_payload(cfg, job_dir, st)
             out.update({"timed_out": True,
                         "ocr_signal": "safety_timeout",
-                        "elapsed_ms": int(round((time.time() - started) * 1000))})
+                        "worker_seen": True, "ocr_alive": worker_alive,
+                        "elapsed_ms": int(round((now - waited_from) * 1000))})
             return out
         time.sleep(0.1)
 
@@ -526,6 +562,12 @@ def _worker(cfg, args):
         return 0
     try:
         state["pid"] = os.getpid()
+        state["worker_started_at_epoch"] = time.time()
+        try:
+            with (job_dir / "job.log").open("a", encoding="utf-8") as fp:
+                fp.write("worker started pid=%s at %s\n" % (os.getpid(), now_iso()))
+        except Exception:
+            pass
         created = None
         try:
             import psutil
@@ -689,10 +731,12 @@ def cmd_cancel(cfg, args):
         # Nothing is executing (queued job) or the state is a synthetic protocol
         # state.  Mark it cancelled: a real worker checks cancel_requested before
         # starting OCR and at every page boundary.
+        reason = "no worker pid recorded; queued job marked cancelled without killing a process"
         st["state"] = "cancelled"; st["stage"] = "cancelled"
-        st["cancelled_at"] = now_iso(); st["cancel_reason"] = "no worker pid recorded"
+        st["cancelled_at"] = now_iso(); st["cancel_reason"] = reason
         _write_state(job_dir, st)
         out = _job_payload(st, job_dir); out["cancelled"] = True; out["killed"] = False
+        out["worker_present"] = False; out["reason"] = reason
         return out
     try:
         import psutil
@@ -738,7 +782,8 @@ def cmd_cancel(cfg, args):
     st["state"] = "cancelled"; st["stage"] = "cancelled"; st["cancel_requested"] = True
     st["cancelled_at"] = now_iso(); st["cancel_reason"] = reason or "worker terminated"
     _write_state(job_dir, st)
-    out = _job_payload(st, job_dir); out["cancelled"] = True; out["killed"] = killed; out["reason"] = reason
+    out = _job_payload(st, job_dir); out["cancelled"] = True; out["killed"] = killed
+    out["worker_present"] = True; out["reason"] = reason
     return out
 
 
@@ -1017,7 +1062,7 @@ def cmd_vision_request(cfg, args):
     if not (st.get("pages") or []):
         return {"ok": False, "job_id": args.job_id, "state": st.get("state"),
                 "error": st.get("error") or "page images are not ready yet",
-                "hint": "launch `ocr_job.py run <job_id>` with Bash run_in_background=true, then retry vision-request"}
+                "hint": "start `ocr_job.py run <job_id> --config <cfg>` with Bash run_in_background=true, then retry vision-request"}
     return _vision_request_payload(cfg, job_dir, st, enhance=True)
 
 def cmd_rotate_retry(cfg, args):
@@ -1122,7 +1167,7 @@ def main(argv=None):
     for name in ("status", "cancel", "run"):
         q = sub.add_parser(name); q.add_argument("job_id"); q.add_argument("--config", default=None)
     q = sub.add_parser("launch"); q.add_argument("job_id"); q.add_argument("--config", default=None)
-    q = sub.add_parser("wait-trusted"); q.add_argument("job_id"); q.add_argument("--config", default=None); q.add_argument("--timeout-ms", type=int, default=None); q.add_argument("--stall-ms", type=int, default=OCR_STALL_MS)
+    q = sub.add_parser("wait-trusted"); q.add_argument("job_id"); q.add_argument("--config", default=None); q.add_argument("--timeout-ms", type=int, default=None); q.add_argument("--stall-ms", type=int, default=OCR_STALL_MS); q.add_argument("--startup-ms", type=int, default=None)
     q = sub.add_parser("stop-vision"); q.add_argument("job_id"); q.add_argument("--config", default=None); q.add_argument("--reason", default="ocr_won")
     q = sub.add_parser("wait"); q.add_argument("job_id"); q.add_argument("--config", default=None); q.add_argument("--timeout-ms", type=int, default=60000)
     q = sub.add_parser("pages"); q.add_argument("job_id"); q.add_argument("--config", default=None); q.add_argument("--timeout-ms", type=int, default=30000)

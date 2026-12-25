@@ -2,10 +2,10 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.0 版并行使用 OCR 与 Viewimage 进行识别，移除可能引发阻塞的坐标解析器，改为由大模型纠错。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.0 版并行使用 OCR 与 Viewimage 进行识别，移除可能引发阻塞的坐标解析器，改为由大模型纠错。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.0 uses OCR and Viewimage in parallel for recognition, removes the blocking coordinate parser, and has the large model correct errors.
-version: 1.2.0
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.1 版修复了 OCR 引擎在某些情况下未能启动的问题。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.1 版修复了 OCR 引擎在某些情况下未能启动的问题。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.1 fixes an issue where the OCR engine could fail to start in some cases.
+version: 1.2.1
 author: 李靖康
 allowed-tools: Bash, Read, Agent, TaskStop, ViewImage
 examples_zh:
@@ -18,7 +18,7 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.0
+# xyocr 1.2.1
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
@@ -52,46 +52,52 @@ examples_en:
 - `cache_hit:true` → 直接 `review_result.py --input <saved_to> --config <cfg>` 拿到表格并让用户确认（本轮仍须确认）；不重跑 OCR。
 - 否则它已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`。不要再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出**不含** `agent_prompt`（避免 WorkBuddy 把工具结果中的指令文本误判为提示注入）；Agent 的 prompt 用下面固定模板自拼。
 
-**B. 启动 OCR；用 OCR 自检事件决定并行启动（没有固定倒计时）**
+**B. 受管后台启动 OCR；用 OCR 自检事件决定是否并行启动（没有固定倒计时）**
 
 ```bash
-"<py>" "<skill>/scripts/ocr_job.py" launch <job_id> --config "<cfg>"
+"<py>" "<skill>/scripts/ocr_job.py" run <job_id> --config "<cfg>"
+# 立即返回宿主任务标识后，另起一条前台 Bash：
 "<py>" "<skill>/scripts/ocr_job.py" wait-trusted <job_id> --config "<cfg>"
 ```
 
-- `launch` 立即返回（detached worker 继续 OCR，输出写 job 的 worker.log）；随后 `wait-trusted` 等 OCR 的事件，**不再用固定秒数判是否启动子代理**：
+- `prepare` 返回 job 后，对每个未缓存 job **各发一条 Bash 工具调用**，设 `run_in_background:true`，命令必须是 `run`（不是 `launch`）。Bash 立即返回宿主任务标识后，另起一条**前台 Bash** 等事件。不得用 shell `&`、`nohup`、`Start-Process` 或 `ocr_job.py launch`。
+- Bash 返回任务句柄不等于 OCR 启动成功；启动状态看 `state.json` 的 pid / `wait-trusted`。Worker 通过独立心跳覆盖整个 OCR/旋转/放大过程；约 30 秒从未见 pid 返回 `ocr_not_started`。
+- `wait-trusted` 事件：
   - `event:"ocr_trusted"` → `ocr_job.py autoread <job_id> --config <cfg>` → 表格+`REVIEW_TOKEN` → 第 4 节。**不启动 Agent，不 call race_wait，不读 tokens。**
-  - `event:"launch_vision"`（通常 `ocr_signal:"first_pass_untrusted"`、`ocr_retries_in_progress:true`）→ OCR 第一遍已跑完且自检不可信：**立刻**创建 Agent（`run_in_background:true`、`subagent_type:"general-purpose"`、`name` 用返回的 `agent_name`；`prompt` 用固定模板：**`你是 xyocr 视觉读数子代理。请先读取 <request_path>，再读取其中 instructions_path 指向的说明文件并严格按其说明执行；完成后只回复 WROTE <reading_path> 或 VISION_UNAVAILABLE。`**），**不要等 OCR 的自转/放大跑完**。OCR worker 仍在后台并行试 90/180/270° 旋转与 2× LANCZOS 放大；若之后 `autoread_ready:true`，`race_wait` 会停止 vision，先到先得。随后 `race_wait.py --job <job_id> --timeout-ms <visionHardTimeoutSec×1000，默认15000> --config '<cfg>'`，按 §2 处理。
-  - `ocr_signal:"stalled"` = 看门狗（默认连续 20 秒无页面心跳）→ 同上 `launch_vision`；`--stall-ms` 可调。`--timeout-ms`（默认 120000）只是防死锁安全上限，正常不传。
-  - `failed/cancelled` → `launch_vision`；`launch` 返回 `ok:false` 才回退 Bash 前台 `ocr_job.py run <job_id> --config <cfg>`（不加 run_in_background，timeout≥180000ms）。若工具自动转后台/超时，只看 `ocr_job.py status`，不要重跑。
+  - `event:"launch_vision"`（通常 `ocr_signal:"first_pass_untrusted"`、`ocr_retries_in_progress:true`）→ OCR 第一遍已跑完且自检不可信：**立刻**创建 Agent（`run_in_background:true`、`subagent_type:"general-purpose"`、`name` 用返回的 `agent_name`；`prompt` 用固定模板：**`你是 xyocr 视觉读数子代理。请先读取 <request_path>，再读取其中 instructions_path 指向的说明文件并严格按其说明执行；完成后只回复 WROTE <reading_path> 或 VISION_UNAVAILABLE。`**），**不要等 OCR 的自转/放大跑完**。OCR worker 仍在后台并行试 90/180/270° 旋转与 2× LANCZOS 放大；若之后 `autoread_ready:true`，`race_wait` 会写 `vision/stop.json`，主代理立即按 §2 用 `TaskStop` 停掉该子代理。随后 `race_wait.py --job <job_id> --timeout-ms <visionHardTimeoutSec×1000，默认15000> --config '<cfg>'`，按 §2 处理。
+  - `event:"ocr_not_started"` → **不要启动 vision**；在同一个 Bash 调用内前台跑同一个 job：`"<py>" "<skill>/scripts/ocr_job.py" run <job_id> --config "<cfg>"`，timeout≥180000ms。后台 Bash 调用本身报错也这样回退；若前台被宿主自动转后台或超时，只看 `ocr_job.py status <job_id>`，不要重跑。
+  - `ocr_signal:"stalled"`（见过 pid 且存活、心跳也停了超过 `--stall-ms`，默认 20s）→ `launch_vision`；`--stall-ms` 可调。`--timeout-ms`（默认 120000）只是防死锁安全上限，正常不传。
+  - `failed/cancelled` → `launch_vision`。
 - **两路各自重试**：OCR 对 `autoread_ready:false` 自动依次试 90/180/270° 旋转、再试 2× LANCZOS 放大插值（看 `auto_rotation`/`auto_upscale` 与更新后的 `evidence_json`）。`wait-trusted` 返回 `launch_vision` 后不要取消 OCR，也不要再手动 `rotate-retry`。
 - `wait-trusted` 返回 `launch_vision` 后，`vision/request.json` 的 `retry_images` 含 rotation / upscale / zoom 候选（**都是可选的，不是每类都要跑**；大图用 size-safe 的 zoom 条带，避免 3840px 被拒）。子代理先看原图，看不清再按需挑 1–2 张；仍不可信才 `trusted:false`；其 `reading.json` 顶层必须带 `viewed_images`（实际 ViewImage 成功的绝对路径）。任何 `autoread_ready:false` 都不算可信；OCR 必须在全部重试后才可 `autoread_ready:true`。两路都不可信才由主代理按 §2 的硬门处理。
 
 ## 1b. 多文件批量：整批并行，不逐文件等待
 
 - `batch_job.py prepare-dir '<目录>' --config '<cfg>'`；对话附件用 `batch_job.py prepare-files <路径...> --config '<cfg>'`（可混合目录/通配符，不用 `ls`）。返回紧凑列表（file/job_id/agent_name/request_path/page_count/input_sha256/...；不含 agent_prompt）；`--recursive` 才递归。
-- **整批一次门控**：`batch_job.py gate <job_id...> --config '<cfg>'` 会启动所有 job 并**并发**等各自第一遍自检事件（不是逐文件 20 秒等待）。读返回的 `trusted_job_ids` / `vision_job_ids` / `vision` / `failed_job_ids` / `failed`（默认不含 `items`；`--full` 仅调试）。`trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。
+- **逐个受管后台启动未缓存 job**：对 `prepare-files` 返回的每个 `ok:true` 且非 `cache_hit` 的 job，分别用 Bash 工具 `run_in_background:true` 启动 `ocr_job.py run <job_id> --config <cfg>`（每个 job 一条调用）。再 `batch_job.py gate <job_id...> --config '<cfg>'` 并发等第一遍事件；`gate` 只等待、不启动 worker。读返回 `trusted_job_ids` / `vision_job_ids` / `vision` / `failed` / `not_started_job_ids`（默认不含 `items`）。
+- `trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。收到 `ocr_ready`+`autoread_ready:true` 时按 §2 立即 `TaskStop` 该 job 的 vision 子代理。
 - 创建 Agent 后：`batch_job.py race-wait <vision_job_ids...> --timeout-ms 30000 --config '<cfg>'`。它是 select 式并发等：`events` 里**任何一个** job 有结果就立即返回，`pending` 是还没结果的 job id；按 §2 处理 events 后，若 pending 非空就立刻再传 pending 调它。不要逐文件串行 `race_wait` 等一个完成再等下一个。
-- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不许合并 token 或合并确认。`batch_job.py status <job_id...>` 可查状态；`launch` 返回 ok:false 时只回退该文件的 Bash 前台 `ocr_job.py run <job_id>`。
+- `not_started_job_ids`（也出现在 `failed`，`event:"ocr_not_started"`）→ 不走 vision；按 §1 B 用同一个 Bash 调用前台跑该 job 的 `ocr_job.py run`，timeout≥180000ms。后台 Bash 调用本身报错也这样回退；若前台被宿主自动转后台或超时，只看 `status`，不要重跑。
+- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不许合并 token 或合并确认。`batch_job.py status <job_id...>` 可查状态，含 worker 存活/心跳。
 
 ## 2. 竞速结果（先到先得）
 
-`race_wait` 只在已创建 Viewimage 子代理后调用；`wait-trusted` 的 `event:"launch_vision"` 不是主代理看图的许可。
+`race_wait` 只在已创建 Viewimage 子代理后调用；`wait-trusted` 的 `launch_vision` 不是主代理看图的许可。
 
-**双向竞速**：OCR 第一遍失败后，后台 auto_rotation/upscale 若变 `autoread_ready:true`，`race_wait` 立即返回 `ocr_ready` 并写 `vision/stop.json` → 用 OCR，不用 vision。反过来，`vision_ready` 可信时会自动 `cancel` 仍在 auto-retry 的 OCR worker（`ocr_cancelled:true`）；只有 OCR 自动重试跑完仍不可信才继续等 vision。若 `vision_ready` 且 `ocr_cancelled:false`、`ocr_ready:false`，再补 `ocr_job.py cancel <job_id>`。
+**双向竞速**：OCR 第一遍或重试后 `autoread_ready:true` 时，`race_wait` 立即返回 `ocr_ready` 并写 `vision/stop.json`。主代理此时必须**立即用 TaskStop 停掉该 job 的 vision 子代理**（`agent_name` 用 `prepare` 返回值；已结束则忽略），不等回复，然后再 `ocr_job.py autoread`。`stop.json` 继续拒绝迟到 reading；没有 `autoread_ready:true` 时不得 TaskStop。反之，`vision_ready` 前 `race_wait` 已用 `reading_submit.build_result(reading, evidence=None, cfg)` 做纯校验（`trusted is True`、`review_state.status=="ready"`、非空且存在的 `viewed_images`）；vision 可信时会自动 cancel 仍在重试的 OCR worker（`ocr_cancelled:true`），不读 OCR tokens。若 `vision_ready` 且 `ocr_cancelled:false`、`ocr_ready:false`，再补 `ocr_job.py cancel <job_id>`。
 
 | `race_wait` 事件 | 动作 |
 |---|---|
-| `vision_ready`，`vision_trusted:true`（无论 `ocr_ready`） | 先到先得：直接 `reading_submit.py --reading <vision_reading> --config <cfg> --show-review`（不传 --evidence，source=vision）→ 第 4 节。**不要先读 reading.json 全文，不要逐点核对 OCR tokens**；OCR 也 ready 也直接用先到的 vision。若 `ocr_cancelled:false` 且 `ocr_ready:false`，补 `ocr_job.py cancel <job_id>`。 |
-| `ocr_ready`，`autoread_ready:true` | 自动读数可胜：`race_wait` 已写 `vision/stop.json` → 调 `ocr_job.py autoread <job_id> --config <cfg>` 拿表+`REVIEW_TOKEN` → 第 4 节。不再读 tokens、不再校验。 |
-| `ocr_ready`，`evidence_issue_count:0` 但 `autoread_ready:false` | **不是胜者**：OCR 自检未通过（其旋转/放大重试可能仍在后台）；等 vision 子代理。不得把 OCR 当胜者，也不得 ViewImage；若 `vision_uncertain:true`（子代理已明确存疑）才按硬门可看存疑页。 |
-| `ocr_ready`，`evidence_issue_count>0` | OCR 存疑，不是胜者：race_wait 继续等子代理；等 `vision_ready` 按上行直接提交 vision；若 `vision_uncertain:true` → 子代理已明确存疑，才按硬门可主代理 ViewImage 存疑页。不要单独拿 OCR 定稿或让用户确认。 |
-| `vision_unavailable` | 子代理看不了图（`reason`）。若 OCR 有 issue/存疑 → 主代理可 ViewImage 存疑页；OCR clean 时早已 auto-win。 |
-| `timeout` | 子代理已启动但本轮未回结果：**不是存疑报告，不得主代理 ViewImage**。`ocr_ready:false` → 再 `race_wait`（≤raceWaitSec）或 `ocr_job.py wait ...`；`ocr_ready:true` 且 issue>0 或 autoread false → 继续等/再 `race_wait`（可累计等过 visionHardTimeoutSec）。仍无结果就向用户报告未确认，不要自己看图。 |
+| `vision_ready`，`vision_trusted:true`（无论 `ocr_ready`） | 先到先得：直接 `reading_submit.py --reading <vision_reading> --config <cfg> --show-review`（不传 `--evidence`，source=vision）→ 第 4 节。**不要先读 reading.json 全文，不要逐点核对 OCR tokens**；OCR 也 ready 也直接用先到的 vision。若 `ocr_cancelled:false` 且 `ocr_ready:false`，补 `ocr_job.py cancel <job_id>`。 |
+| `ocr_ready`，`autoread_ready:true` | OCR 自动读数可信：`race_wait` 已写 `vision/stop.json` → **立即用 TaskStop 停掉该 job 的 vision 子代理**（prepare 返回的 `agent_name`；已结束则忽略，不等回复），然后 `ocr_job.py autoread <job_id> --config <cfg>` 拿表+`REVIEW_TOKEN` → 第 4 节。不再读 tokens、不再校验。 |
+| `ocr_ready`，`autoread_ready` 非 true | **不是胜者**：即使 `evidence_issue_count:0`，也不得把 OCR 当胜者，不得 TaskStop；等 vision 子代理。vision 明确存疑也要等 OCR 自动重试结束/失败/取消/安全超时，收到 `both_untrusted` 才按硬门；单独的 `vision_uncertain:true` 不是许可。不要单独拿 OCR 定稿或让用户确认。 |
+| `both_untrusted`（`needs_main_vision:true`） | 两路明确不可信且 OCR 自动重试已结束（`auto_retry_done:true` 仍非可信）、OCR failed/cancelled 或安全超时。走主代理看图硬门：只能 ViewImage 返回的 `viewed_images` 已有路径（同一路径最多一次）；不能写 winner/stop。 |
+| `vision_unavailable` | 子代理看不了图（`reason`）。若 OCR 有 issue/存疑 → 主代理可 ViewImage 存疑页；OCR clean 且 `autoread_ready:true` 时早已 auto-win。 |
+| `timeout` | 子代理已启动但没有明确存疑回报：**不是存疑报告，不得主代理 ViewImage**。`ocr_ready:false` → 再 `race_wait`（≤`raceWaitSec`）或 `ocr_job.py wait`；仍无结果就向用户报告未确认。单独的 `vision_uncertain:true` 也不得直接看图。 |
 | `failed`/`cancelled` | 看 `error`；若已单独拿到 `vision_ready` 就提交视觉，否则向用户报告，不伪造结果。 |
 
-**主代理 ViewImage 的硬门（必须遵守）**：必须先启动并等待 Viewimage 子代理；只有子代理明确回报存疑/不可用后才轮到主代理。允许主代理 ViewImage 的情况仅：① 子代理回报 `vision_unavailable`（它无法看图）且 OCR 存疑；② 子代理已读图但 `vision_trusted:false`（`vision_uncertain:true`）或与 OCR 冲突。**子代理尚未启动、仍在运行、或没有报告存疑/不可用时，主代理一律禁止 ViewImage。`race_wait` 的 `timeout`/`needs_main_vision:false`、OCR 有 issue、`event:"launch_vision"`、`autoread_ready:false` 都只是启动/继续等子代理的触发条件，不是直接看图的理由；子代理超时未回也绝不可以自己看图，应继续等或向用户报告未确认。** 只有 `autoread_ready:true` 才算 OCR 可信；不得抢跑整本 ViewImage。`trusted` 非 true 的 vision 不触发 `vision_ready`。被 stop 后迟到的 reading 不采信。子代理只做 ViewImage + 写 reading/unavailable；禁安装依赖、运行 Python/OCR、联网、遍历目录。
-**裁决复用已有图（硬门）**：`race_wait` 的 `viewed_images` 已带子代理实际看过的原路径。允许看图时直接 ViewImage 这些已有路径，**同一路径最多一次**（一般 ≤1 张）；**禁止用 PIL 重造裁剪/旋转/放大图**。若 uncertain 的 issue 是 `missing_rows`/`missing_page`/裁切缺页等源图缺失，直接 `reading_submit --reading <vision_reading>` 按 blocking issue 提交，不再复看。只有子代理回报冲突，或 `viewed_images` 为空/不可读时，才可补看 `vision/request.json` 已列出的原候选图（仍不得新生成）。
+**主代理 ViewImage 的硬门（必须遵守）**：必须先启动并等待 Viewimage 子代理；只有子代理明确回报不可用或 `race_wait` 返回 `both_untrusted`（`needs_main_vision:true`）后才轮到主代理。允许主代理 ViewImage 的情况仅：① 子代理回报 `vision_unavailable` 且 OCR 存疑；② `race_wait` 返回 `both_untrusted` 且 `needs_main_vision:true`。**子代理尚未启动、仍在运行、或没有明确报告存疑/不可用时，主代理一律禁止 ViewImage。`timeout`、`needs_main_vision:false`、OCR 有 issue、`event:"launch_vision"`、`autoread_ready:false`、单独 `vision_uncertain:true` 都不是直接看图的理由；子代理超时未回也绝不可以自己看图，应继续等或向用户报告未确认。** 只有 `autoread_ready:true` 才算 OCR 可信；不得抢跑整本 ViewImage。`trusted` 非 true 或预校验不过的 vision 不触发 `vision_ready`。被 stop 后迟到的 reading 不采信。子代理只做 ViewImage + 写 reading/unavailable；禁安装依赖、运行 Python/OCR、联网、遍历目录。
+**裁决复用已有图（硬门）**：`both_untrusted` 的 `viewed_images` 已带子代理看过的原路径（若为空/不可读，才可补看 `vision/request.json` 已列出的原候选图）。允许看图时直接 ViewImage 这些已有路径，**同一路径最多一次**（一般 ≤1 张）；**禁止用 PIL 重造裁剪/旋转/放大图**。若 uncertain 的 issue 是 `missing_rows`/`missing_page`/裁切缺页等源图缺失，直接 `reading_submit --reading <vision_reading>` 按 blocking issue 提交，不再复看。
 
 ## 3. 读数：优先 autoread；否则 stdin 提交（不写 reading 文件）
 

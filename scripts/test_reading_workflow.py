@@ -708,6 +708,73 @@ def test_result_select_never_overwrites_csv():
     print('PASS result_select never overwrites an existing CSV; allocates a fresh JSON+CSV pair')
 
 
+def test_minimal_xy_vision_and_certainty_boundaries():
+    def xy_reading(points, **extra):
+        r = {'schema': READING_SCHEMA, 'input_sha256': SHA, 'source': 'vision', 'trusted': True,
+             'file': 'minimal.png',
+             'parcels': [{'id': 'parcel_01', 'name': '最小宗地',
+                          'points': [{'x': x, 'y': y} for x, y in points]}], 'issues': []}
+        r.update(extra)
+        return r
+
+    tri = [(0, 0), (0, 10), (10, 10)]
+    square = tri + [(10, 0)]
+    for pts in (tri, square):
+        doc = build_result(xy_reading(pts), None)
+        assert doc['review_state']['status'] == 'ready', doc['issues']
+        assert len(doc['points']) == len(pts)
+        assert [p['point_id'] for p in doc['points']] == ['P%d' % (i + 1) for i in range(len(pts))]
+        assert [p['order'] for p in doc['points']] == list(range(1, len(pts) + 1))
+        assert all(p['page'] == 0 for p in doc['points'])
+        assert all(p['certainty'] == 'unknown' for p in doc['points'])
+        assert all(p['evidence_refs'] == [] for p in doc['points'])
+        assert not any(i.get('blocking') for i in doc['issues']), doc['issues']
+
+    with tempfile.TemporaryDirectory() as sd:
+        out = Path(sd) / 'objects'
+        dest, doc = submit_to_outputs(xy_reading(tri), None, output_dir=out)
+        assert doc['review_state']['status'] == 'ready' and doc['review_token'], doc
+        assert Path(dest).is_file() and '| 1 |' in build_markdown(doc)
+        dest2, doc2 = submit_to_outputs(xy_reading(tri[:2]), None, output_dir=out)
+        assert doc2['review_state']['status'] == 'needs_correction'
+        assert len(doc2['points']) == 2 and doc2['review_token'], doc2
+        md2 = build_markdown(doc2)
+        assert 'P1' in md2 and 'P2' in md2 and '识别结果' in md2
+        assert Path(dest2).is_file()
+
+    low = xy_reading(tri)
+    low['parcels'][0]['points'][0]['certainty'] = 'Low'
+    dlow = build_result(low, None)
+    assert dlow['points'][0]['certainty'] == 'low'
+    assert any(i['kind'] == 'low_certainty_point' and i['blocking'] for i in dlow['issues'])
+    assert dlow['review_state']['status'] == 'needs_correction'
+
+    med = xy_reading(tri)
+    med['parcels'][0]['points'][0]['certainty'] = 'MeDiUm'
+    dmed = build_result(med, None)
+    assert dmed['points'][0]['certainty'] == 'medium'
+    assert not any(i.get('blocking') for i in dmed['issues'])
+    assert dmed['review_state']['status'] == 'ready'
+
+    missing = xy_reading(tri)
+    missing['parcels'][0]['points'][0]['certainty'] = None
+    missing.pop('trusted')
+    dmiss = build_result(missing, None)
+    assert all(p['certainty'] == 'unknown' for p in dmiss['points'])
+    assert not any(i.get('blocking') for i in dmiss['issues']), dmiss['issues']
+    assert dmiss['review_state']['status'] == 'ready' and dmiss['trusted'] is None
+
+    bad = xy_reading(tri)
+    bad['parcels'][0]['points'][0]['certainty'] = '绝对可能'
+    dbad = build_result(bad, None)
+    assert dbad['points'][0]['certainty'] == 'unknown'
+    warn = [i for i in dbad['issues'] if i['kind'] == 'certainty_unrecognized']
+    assert warn and warn[0]['blocking'] is False, dbad['issues']
+    assert not any(i.get('blocking') for i in dbad['issues']), dbad['issues']
+    assert dbad['review_state']['status'] == 'needs_review'
+    print('PASS minimal XY-only vision + certainty boundaries (low/medium/missing/unknown) + 2-point draft token')
+
+
 
 def main():
     (ROOT / "logs").mkdir(exist_ok=True)
@@ -734,6 +801,7 @@ def main():
     test_geometry_translation_invariance()
     test_review_result_limit_is_partial_without_token()
     test_result_select_never_overwrites_csv()
+    test_minimal_xy_vision_and_certainty_boundaries()
     print("PASS all reading workflow tests")
     return 0
 

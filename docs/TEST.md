@@ -1,6 +1,6 @@
-# xyocr 1.2.0 测试指南（构建阶段，不入发行包）
+# xyocr 1.2.1 测试指南（构建阶段，不入发行包）
 
-1.2.0 已移除坐标解析器。`run_tests.py` 只做 **OCR token 证据的坐标数值召回**：对每个合成 case 渲染页图、运行 RapidOCRLite，检查 evidence 的 token 数字是否包含期望 x/y（容差 0.0005）。点对语义由模型 reading_submit 与离线单测校验；不再判断点号/宗地/跨页结构。
+当前版本已移除坐标解析器。`run_tests.py` 只做 **OCR token 证据的坐标数值召回**：对每个合成 case 渲染页图、运行 RapidOCRLite，检查 evidence 的 token 数字是否包含期望 x/y（容差 0.0005）。点对语义由模型 reading_submit 与离线单测校验；不再判断点号/宗地/跨页结构。
 
 ## 数据集（tests/）
 
@@ -27,7 +27,7 @@ foreach ($t in 'test_reading_workflow.py','test_autocad_state.py','test_upgrade_
 
 - `test_reading_workflow.py`：reading 校验 → 复核 → 更正 → 确认回执 → scope 缓存 → 子集失效；几何自相交/重复顶点/凹多边形、平移不变性；预授权只绑定当前 scope/revision/token；`--out` 不覆盖、input_sha256 格式；重复 parcel id；user_coords order（乱序排序/重复/缺号/非整数）；`review_result --limit` 不得发可绘图 token。
 - `test_auto_reading.py`：合并 XY、X/Y 分列（反序表头）、面积/边长串排除、坏行/未消费 token/缺页/多表 fail-closed；跨页同名续接、不同名拆宗、同页多表拒绝；置信度阈值（0.90 边界、混合、点号置信度）；autoread 成功/失败 CLI。
-- `test_ocr_job_protocol.py`：prepare/run、取消真实 `run <job_id>` worker 与外来 pid、tokens/stop-vision/trusted 门控、迟到 reading、batch 状态；rotate-retry 保留 issue；by_key 缓存版本门；`cmd_run` 自动旋转 + 2× LANCZOS 放大插值；`launch` detached 启动 + `wait-trusted` 事件门（first-pass 不可信立即 launch_vision、trusted 事件唤醒、stalled 看门狗、safety timeout）；`batch_job.py gate` / `race-wait` 并发 select；`viewed_images` 透传；vision retry enhance 对原图补 0/90/180/270° 2× LANCZOS 候选。
+- `test_ocr_job_protocol.py`：prepare/run、取消真实 `run <job_id>` worker 与外来 pid、tokens/stop-vision/trusted 门控、迟到 reading、batch 状态；rotate-retry 保留 issue；by_key 缓存版本门与 `--force` 孤儿 job；`cmd_run` 自动旋转 + 2× LANCZOS 放大插值；`launch` 仅 deprecated 空回执，受管后台 `run` → `wait-trusted` 握手（见 pid→ocr_trusted、无 pid 到 startup grace→ocr_not_started、心跳防误报、stalled 看门狗、safety timeout）；OCR 严格胜出门（`autoread_ready is True`）、双向停止、vision `evidence=None` 纯校验与置信度边界、`both_untrusted` 兜底及重试等待、缓存；`batch_job.py gate` 不启动 worker，`race-wait` select；`viewed_images` 透传；vision retry enhance。
 - `test_autocad_state.py`：AutoCAD 只读入口 sync、显式 probe 重扫、保留当前有效选择并纳入候选、needs_choice 不自动选、预检绑定与失败清门。
 - `test_upgrade_compat.py`：旧文件/旧配置迁移、清理范围限定 scripts/ 空父目录、新模型校验通过才清旧模型、rapidocr/_skills 清理、安装器失败门禁/BOM/白名单 probe 的静态断言。
 - `test_readiness.py`：imageReady / pdfReady；模块探测来自配置的 pythonExe 子进程。

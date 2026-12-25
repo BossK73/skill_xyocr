@@ -2,13 +2,11 @@
 # -*- coding: utf-8 -*-
 """Batch helpers: prepare inputs from a directory OR explicit file paths, and summarise job readiness.
 
-The helper only orchestrates prepare/status calls; it never runs OCR itself and it
-never merges confirmation gates.  Each file keeps its own job, result document and
-review_token.  For every prepared job the main agent runs the same per-file gate:
-`ocr_job.py launch <job_id>` -> `ocr_job.py wait-trusted <job_id>` (event-driven)
--> on launch_vision create that file's vision subagent immediately; for batches use
-`batch_job.py gate <job_ids...>` and `batch_job.py race-wait <job_ids...>` so every
-file waits in parallel.  Each file keeps its own job/result/review token.
+The helper never starts OCR workers or merges confirmation gates.  For every
+prepared job the main agent starts `ocr_job.py run <job_id>` separately with
+WorkBuddy Bash run_in_background=true, then uses `batch_job.py gate` to wait for
+all first-pass events concurrently and `batch_job.py race-wait` to wait on the
+vision subagents.  Each file keeps its own job/result/review_token.
 """
 from __future__ import annotations
 import argparse
@@ -179,7 +177,8 @@ def cmd_status(cfg, args):
             for k in ('state', 'stage', 'input_sha256', 'page_count', 'tokens_count',
                       'evidence_issue_count', 'evidence_blocking_issue_count',
                       'evidence_json', 'artifact_base', 'vision_reading', 'winner', 'error',
-                      'autoread_ready', 'autoread_reason'):
+                      'autoread_ready', 'autoread_reason', 'worker_alive', 'heartbeat_age_ms',
+                      'worker_started_at_epoch'):
                 if p.get(k) is not None:
                     item[k] = p[k]
             vd = jd / 'vision'
@@ -187,7 +186,7 @@ def cmd_status(cfg, args):
             item['vision_stopped'] = (vd / 'stop.json').is_file()
             item['ocr_clean'] = (st.get('state') == 'evidence_ready' and
                                  (st.get('evidence_issue_count') or 0) == 0)
-            item['ocr_winner_ready'] = bool(item['ocr_clean'] and st.get('autoread_ready') is not False)
+            item['ocr_winner_ready'] = bool(item['ocr_clean'] and st.get('autoread_ready') is True)
             items.append(item)
         except Exception as exc:
             items.append({'job_id': jid, 'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)})
@@ -202,7 +201,7 @@ def _job_ids_from_args(args):
     return [x for x in ids if not (x in seen or seen.add(x))]
 
 
-def _parallel_wait_trusted(cfg, ids, timeout_ms=None, stall_ms=None):
+def _parallel_wait_trusted(cfg, ids, timeout_ms=None, stall_ms=None, startup_ms=None):
     from concurrent.futures import ThreadPoolExecutor, as_completed
     items = []
     if not ids:
@@ -213,6 +212,8 @@ def _parallel_wait_trusted(cfg, ids, timeout_ms=None, stall_ms=None):
             ns.timeout_ms = timeout_ms
         if stall_ms is not None:
             ns.stall_ms = stall_ms
+        if startup_ms is not None:
+            ns.startup_ms = startup_ms
         return ocr_job.cmd_wait_trusted(cfg, ns)
     with ThreadPoolExecutor(max_workers=min(8, len(ids))) as pool:
         futs = {pool.submit(one, jid): jid for jid in ids}
@@ -229,26 +230,17 @@ def _parallel_wait_trusted(cfg, ids, timeout_ms=None, stall_ms=None):
 
 
 def cmd_gate(cfg, args):
-    """Launch all jobs, then wait for all in PARALLEL (never one file at a time).
+    """Wait for all already-started jobs in PARALLEL (never one file at a time).
 
-    Each file still gets its own job/state/result/review token.  This command
-    only shares wall-clock waiting, not confirmation gates.
+    This command never launches a worker.  Each file still gets its own
+    job/state/result/review token; only wall-clock waiting is shared.
     """
     ids = _job_ids_from_args(args)
     if not ids:
         return {'ok': False, 'error': 'no job ids'}
-    launched = {}
-    for jid in ids:
-        try:
-            lo = ocr_job.cmd_launch(cfg, SimpleNamespace(job_id=jid))
-            launched[jid] = {'ok': bool(lo.get('ok')), 'already_running': bool(lo.get('already_running')),
-                             'already_done': bool(lo.get('already_done')), 'error': lo.get('error')}
-        except Exception as exc:
-            launched[jid] = {'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)[:300]}
     items = _parallel_wait_trusted(cfg, ids, getattr(args, 'timeout_ms', None),
-                                   getattr(args, 'stall_ms', None))
-    for it in items:
-        it['launch'] = launched.get(it.get('job_id'))
+                                   getattr(args, 'stall_ms', None),
+                                   getattr(args, 'startup_ms', None))
     trusted = [x.get('job_id') for x in items if x.get('event') == 'ocr_trusted']
     vision_items = [x for x in items if x.get('event') == 'launch_vision']
     vision = [x.get('job_id') for x in vision_items]
@@ -261,12 +253,19 @@ def cmd_gate(cfg, args):
     vision_cards = [{k: x.get(k) for k in ('job_id', 'agent_name', 'request_path', 'reading_path',
                                             'ocr_signal', 'ocr_retries_in_progress')
                      if x.get(k) is not None} for x in vision_items]
-    failed_cards = [{'job_id': x.get('job_id'), 'event': x.get('event'),
-                     'error': x.get('error') or x.get('vision_request_error')}
-                    for x in failed_items]
+    failed_cards = []
+    for x in failed_items:
+        card = {'job_id': x.get('job_id'), 'event': x.get('event'),
+                'error': x.get('error') or x.get('vision_request_error')}
+        for k in ('hint', 'ocr_signal'):
+            if x.get(k) is not None:
+                card[k] = x[k]
+        failed_cards.append(card)
+    not_started = [x.get('job_id') for x in items if x.get('event') == 'ocr_not_started']
     out = {'ok': True, 'count': len(items), 'trusted_job_ids': trusted,
            'vision_job_ids': vision, 'vision': vision_cards,
-           'failed_job_ids': failed, 'failed': failed_cards}
+           'failed_job_ids': failed, 'failed': failed_cards,
+           'not_started_job_ids': not_started}
     if getattr(args, 'full', False):
         out['items'] = items
     return out
@@ -334,6 +333,7 @@ def main(argv=None):
     g.add_argument('--config', default=None)
     g.add_argument('--timeout-ms', type=int, default=None)
     g.add_argument('--stall-ms', type=int, default=ocr_job.OCR_STALL_MS)
+    g.add_argument('--startup-ms', type=int, default=None)
     g.add_argument('--full', action='store_true')
     w = sub.add_parser('race-wait')
     w.add_argument('job_ids', nargs='+')

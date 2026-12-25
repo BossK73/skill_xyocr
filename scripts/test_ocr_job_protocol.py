@@ -27,47 +27,88 @@ def _cfg(td):
             "_configPath": str(td / "config.json"), "ocrDpi": 200, "ocrVersion": "PP-OCRv6",
             "ocrDetModel": "PP-OCRv6_det_small", "ocrRecModel": "PP-OCRv6_rec_small",
             "ocrDetLimitSideLen": 960, "ocrDetLimitType": "max", "ocrRecBatchSize": 16,
-            "ocrEngineVersion": "5.0.0a18"}
+             "ocrEngineVersion": "5.0.0a18"}
+
+
+def _viewed_image(job_dir, name='viewed-001.png'):
+    from PIL import Image
+    p = Path(job_dir) / name
+    p.parent.mkdir(parents=True, exist_ok=True)
+    Image.new('RGB', (24, 24), 'white').save(p)
+    return str(p.resolve())
+
+
+def _vision_reading(job_dir, sha, trusted=True, viewed_images=True, certainty='high'):
+    pts = []
+    for i, (x, y) in enumerate([(0, 0), (0, 10), (10, 10), (10, 0)], 1):
+        pts.append({'order': i, 'point_id': 'A%d' % i, 'x': x, 'y': y, 'page': 0,
+                    'source': 'vision', 'certainty': certainty, 'evidence_refs': ['page-001'], 'notes': ''})
+    r = {'schema': READING_SCHEMA, 'input_sha256': sha, 'source': 'vision', 'trusted': trusted,
+         'parcels': [{'id': 'parcel_01', 'name': 'A', 'page': 0, 'points': pts}], 'issues': []}
+    if viewed_images is True:
+        r['viewed_images'] = [_viewed_image(job_dir)]
+    elif viewed_images is not None:
+        r['viewed_images'] = viewed_images
+    return r
+
+
+def _write_vision(job_dir, sha, **kw):
+    vdir = Path(job_dir) / 'vision'
+    vdir.mkdir(parents=True, exist_ok=True)
+    r = _vision_reading(job_dir, sha, **kw)
+    (vdir / 'reading.json').write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+    return r
 
 
 def test_race_wait(td):
     cfg = _cfg(td)
+    sha = "a" * 64
     job_id = "J-test-race"
     jd = Path(cfg["outputDir"]) / "jobs" / job_id
     jd.mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd, {"job_id": job_id, "state": "ocr", "input_sha256": "a" * 64,
+    ocr_job._write_state(jd, {"job_id": job_id, "state": "ocr", "input_sha256": sha,
                               "evidence_json": str(jd / "evidence.json")})
     r = race_wait.watch(cfg, job_id, timeout_ms=200)
     assert r["event"] == "timeout" and r["timed_out"] is True, r
-    (jd / "vision").mkdir(exist_ok=True)
-    (jd / "vision" / "reading.json").write_text(json.dumps({"trusted": True}), encoding="utf-8")
+    assert r.get("needs_main_vision") is False, r
+    _write_vision(jd, sha)
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "vision_ready" and r["vision_trusted"] is True and r["ocr_ready"] is False, r
-    ocr_job._write_state(jd, {"job_id": job_id, "state": "evidence_ready", "input_sha256": "a" * 64,
+    assert r.get("viewed_images") and all(Path(p).is_file() for p in r["viewed_images"]), r
+    # Even with ready evidence, a legacy state without autoread_ready:true is
+    # not an OCR winner; the separately validated vision reading still wins.
+    ocr_job._write_state(jd, {"job_id": job_id, "state": "evidence_ready", "input_sha256": sha,
                               "evidence_json": str(jd / "evidence.json"), "tokens_count": 3,
                               "evidence_issue_count": 0, "evidence_blocking_issue_count": 0})
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "vision_ready" and r["ocr_ready"] is True, r
-    (jd / "vision" / "reading.json").write_text(json.dumps({"trusted": False}), encoding="utf-8")
+    # An explicitly untrusted vision reading cannot beat a clean OCR result that
+    # is marked autoread_ready:true; OCR wins and writes the stop marker.
+    _write_vision(jd, sha, trusted=False)
+    ocr_job._write_state(jd, {"job_id": job_id, "state": "evidence_ready", "input_sha256": sha,
+                              "evidence_json": str(jd / "evidence.json"), "tokens_count": 3,
+                              "evidence_issue_count": 0, "evidence_blocking_issue_count": 0,
+                              "autoread_ready": True, "auto_retry_done": True})
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "ocr_ready" and r["loser_stopped"] is True and r["evidence_issue_count"] == 0, r
+    # A late trusted reading after stop is ignored.
+    _write_vision(jd, sha, trusted=True)
+    r = race_wait.watch(cfg, job_id, timeout_ms=100)
+    assert r["event"] == "ocr_ready" and r.get("vision_reading") is None, r
     (jd / "vision" / "reading.json").unlink()
+    (jd / "vision" / "stop.json").unlink()
+    ocr_job._write_state(jd, {"job_id": job_id, "state": "ocr", "input_sha256": sha,
+                              "evidence_json": str(jd / "evidence.json")})
     (jd / "vision" / "unavailable.json").write_text(json.dumps({"reason": "view tool missing"}), encoding="utf-8")
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
-    assert r["event"] == "vision_unavailable" and r["reason"] == "view tool missing" and r["ocr_ready"] is True, r
+    assert r["event"] == "vision_unavailable" and r["reason"] == "view tool missing" and r["ocr_ready"] is False, r
     (jd / "vision" / "unavailable.json").unlink()
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
-    assert r["event"] == "ocr_ready" and r["timed_out"] is False, r
-    # A stop signal makes a late/abandoned vision reading untrusted.
-    (jd / "vision" / "reading.json").write_text(json.dumps({"trusted": True}), encoding="utf-8")
-    (jd / "vision" / "stop.json").write_text("{}", encoding="utf-8")
-    r = race_wait.watch(cfg, job_id, timeout_ms=100)
-    assert r["event"] == "ocr_ready", r
-    (jd / "vision" / "stop.json").unlink(); (jd / "vision" / "reading.json").unlink()
+    assert r["event"] == "timeout" and r["timed_out"] is True and r.get("needs_main_vision") is False, r
     ocr_job._write_state(jd, {"job_id": job_id, "state": "failed", "error": "boom"})
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "failed" and r["ok"] is False, r
-    print("PASS race_wait: timeout, vision_ready(trusted), ocr_ready, vision_unavailable, stop file, failed")
+    print("PASS race_wait: timeout, validated vision_ready, strict OCR gate, stop file, unavailable, failed")
 
 
 
@@ -78,7 +119,8 @@ def test_auto_discard(td):
     jd.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(jd, {"job_id": job_id, "state": "evidence_ready", "input_sha256": "e" * 64,
                               "evidence_json": str(jd / "evidence.json"), "tokens_count": 5,
-                              "evidence_issue_count": 0, "evidence_blocking_issue_count": 0})
+                              "evidence_issue_count": 0, "evidence_blocking_issue_count": 0,
+                              "autoread_ready": True, "auto_retry_done": True})
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "ocr_ready" and r["loser_stopped"] is True and r["vision_stopped"] is True, r
     assert r["evidence_issue_count"] == 0 and r["winner"] == "ocr_text", r
@@ -86,7 +128,7 @@ def test_auto_discard(td):
     st = json.loads((jd / "state.json").read_text(encoding="utf-8"))
     assert st["winner"] == "ocr_text" and st.get("vision_stopped_at")
     # A late trusted reading after stop must not win.
-    (jd / "vision" / "reading.json").write_text(json.dumps({"trusted": True}), encoding="utf-8")
+    _write_vision(jd, "e" * 64)
     r = race_wait.watch(cfg, job_id, timeout_ms=100)
     assert r["event"] == "ocr_ready" and r["vision_reading"] is None, r
     # Evidence with issues does NOT auto-discard the other path.
@@ -95,21 +137,34 @@ def test_auto_discard(td):
     jd2.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(jd2, {"job_id": job2, "state": "evidence_ready", "input_sha256": "f" * 64,
                                "evidence_json": str(jd2 / "evidence.json"), "tokens_count": 5,
-                               "evidence_issue_count": 1, "evidence_blocking_issue_count": 0})
+                               "evidence_issue_count": 1, "evidence_blocking_issue_count": 0,
+                               "autoread_ready": False, "auto_retry_done": True})
     r = race_wait.watch(cfg, job2, timeout_ms=100)
     assert r["event"] == "timeout" and r["ocr_ready"] is True and r["evidence_issue_count"] == 1 and r["needs_main_vision"] is False, r
     assert r["loser_stopped"] is False and r["vision_stopped"] is False, r
     assert not (jd2 / "vision" / "stop.json").exists(), "OCR with issues must wait for vision, not stop it"
     # When vision returns trusted, race_wait surfaces it (main still reviews both).
-    (jd2 / "vision").mkdir(exist_ok=True)
-    (jd2 / "vision" / "reading.json").write_text(json.dumps({"trusted": True}), encoding="utf-8")
+    _write_vision(jd2, "f" * 64)
     r = race_wait.watch(cfg, job2, timeout_ms=100)
     assert r["event"] == "vision_ready" and r["ocr_ready"] is True, r
     # Vision also untrusted -> still doubtful -> main agent may now use ViewImage.
-    (jd2 / "vision" / "reading.json").write_text(json.dumps({"trusted": False}), encoding="utf-8")
+    _write_vision(jd2, "f" * 64, trusted=False)
     r = race_wait.watch(cfg, job2, timeout_ms=100)
-    assert r["event"] == "ocr_ready" and r["vision_uncertain"] is True and r["needs_main_vision"] is True, r
+    assert r["event"] == "both_untrusted" and r["vision_uncertain"] is True and r["needs_main_vision"] is True, r
+    assert r["vision_trusted"] is False and r["auto_retry_done"] is True, r
+    assert r["viewed_images"] and all(Path(p).is_file() for p in r["viewed_images"]), r
     assert not (jd2 / "vision" / "stop.json").exists()
+    # Missing/None autoread_ready with no evidence is unknown: NEVER a winner.
+    job3 = "J-test-autostop-unknown"
+    jd3 = Path(cfg["outputDir"]) / "jobs" / job3
+    jd3.mkdir(parents=True, exist_ok=True)
+    ocr_job._write_state(jd3, {"job_id": job3, "state": "evidence_ready", "input_sha256": "9" * 64,
+                                "evidence_json": str(jd3 / "missing-evidence.json"), "tokens_count": 5,
+                                "evidence_issue_count": 0, "evidence_blocking_issue_count": 0})
+    r = race_wait.watch(cfg, job3, timeout_ms=80)
+    assert r["event"] == "timeout" and r["needs_main_vision"] is False, r
+    assert not (jd3 / "vision" / "stop.json").exists(), "unknown autoread_ready must not stop vision"
+    assert not json.loads((jd3 / "state.json").read_text(encoding="utf-8")).get("winner")
     print("PASS race_wait auto-discard: clean OCR immediately wins; OCR-with-issues waits for vision; both uncertain -> main ViewImage allowed")
 
 def test_vision_first(td):
@@ -120,8 +175,7 @@ def test_vision_first(td):
     jd.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(jd, {"job_id": job_id, "state": "ocr", "input_sha256": "a" * 64,
                               "evidence_json": str(jd / "evidence.json")})
-    (jd / "vision").mkdir(exist_ok=True)
-    (jd / "vision" / "reading.json").write_text(json.dumps({"trusted": True}), encoding="utf-8")
+    _write_vision(jd, "a" * 64)
     started = time.time()
     r = race_wait.watch(cfg, job_id, timeout_ms=1000)
     assert time.time() - started < 0.8, "trusted vision must win immediately, not wait for timeout"
@@ -153,16 +207,17 @@ def test_vision_first(td):
     jd2.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(jd2, {"job_id": job2, "state": "ocr", "input_sha256": "b" * 64,
                                "evidence_json": str(jd2 / "evidence.json")})
-    (jd2 / "vision").mkdir(exist_ok=True)
-    (jd2 / "vision" / "reading.json").write_text(json.dumps({"trusted": False}), encoding="utf-8")
+    _write_vision(jd2, "b" * 64, trusted=False)
     r = race_wait.watch(cfg, job2, timeout_ms=80)
-    assert r["event"] == "timeout" and r["vision_uncertain"] is True and r["vision_trusted"] is False, r
+    assert r["event"] == "both_untrusted" and r["vision_uncertain"] is True and r["vision_trusted"] is False, r
+    assert r["needs_main_vision"] is True and r["ocr_state"] == "ocr", r
     st2 = json.loads((jd2 / "state.json").read_text(encoding="utf-8"))
     assert st2["state"] == "ocr" and not st2.get("winner"), "untrusted vision must NOT cancel OCR"
     # The OCR path reaches clean evidence -> OCR now wins and stops the vision subagent.
     ocr_job._write_state(jd2, {"job_id": job2, "state": "evidence_ready", "input_sha256": "b" * 64,
                                "evidence_json": str(jd2 / "evidence.json"), "tokens_count": 5,
-                               "evidence_issue_count": 0, "evidence_blocking_issue_count": 0})
+                               "evidence_issue_count": 0, "evidence_blocking_issue_count": 0,
+                               "autoread_ready": True, "auto_retry_done": True})
     r = race_wait.watch(cfg, job2, timeout_ms=200)
     assert r["event"] == "ocr_ready" and r["loser_stopped"] is True and r["evidence_issue_count"] == 0, r
     assert (jd2 / "vision" / "stop.json").is_file()
@@ -418,8 +473,7 @@ def test_autoread_gate_no_premature_vision_stop(td):
     assert r['event'] == 'timeout' and r['ocr_ready'] is True and r['autoread_ready'] is False, r
     assert r.get('needs_main_vision') is False, r
     assert not (jd / 'vision' / 'stop.json').exists(), 'must not stop vision when autoread is not ready'
-    (jd / 'vision').mkdir(exist_ok=True)
-    (jd / 'vision' / 'reading.json').write_text(json.dumps({'trusted': True}), encoding='utf-8')
+    _write_vision(jd, 'a' * 64)
     r = race_wait.watch(cfg, jid, timeout_ms=100)
     assert r['event'] == 'vision_ready' and r.get('ocr_ready') is True, r
     # Genuinely ready auto reading still auto-stops the slow vision path as before.
@@ -618,16 +672,32 @@ def test_source_copy_hash_dedupe(td):
 
 def test_wait_trusted_gate(td):
     cfg = _cfg(td)
-    jid = 'J-wait-trusted'
+    # No pid during the whole wait: the 20ms stall watchdog must NOT launch vision;
+    # the startup grace ends with ocr_not_started and leaves state untouched.
+    jid = 'J-wait-trusted-not-started'
     jd = Path(cfg['outputDir']) / 'jobs' / jid
     jd.mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd, {'job_id': jid, 'state': 'ocr', 'launched_at_epoch': time.time(),
-                               'autoread_ready': False})
-    t0 = time.time()
-    out = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid, timeout_ms=150))
-    assert out.get('event') == 'launch_vision' and out.get('timed_out') is True, out
-    assert out.get('trusted') is False and 'needs_main_vision' not in out, out
-    assert time.time() - t0 >= 0.1
+    ocr_job._write_state(jd, {'job_id': jid, 'state': 'ocr', 'autoread_ready': False})
+    before = (jd / 'state.json').read_bytes()
+    t0 = time.monotonic()
+    out = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid, timeout_ms=5000, stall_ms=20, startup_ms=250))
+    elapsed = time.monotonic() - t0
+    assert out.get('event') == 'ocr_not_started' and out.get('ok') is False, out
+    assert out.get('ocr_signal') == 'worker_not_started' and out.get('timed_out') is False, out
+    assert out.get('worker_seen') is False and elapsed >= 0.2, (elapsed, out)
+    assert 'ocr_job.py run' in str(out.get('hint') or ''), out
+    assert (jd / 'state.json').read_bytes() == before, 'ocr_not_started must not mutate state'
+    assert not (jd / 'vision' / 'stop.json').exists()
+
+    # A shorter safety cap without any pid is still NOT vision permission.
+    jid_cap = 'J-wait-trusted-no-pid-cap'
+    jd_cap = Path(cfg['outputDir']) / 'jobs' / jid_cap; jd_cap.mkdir(parents=True, exist_ok=True)
+    ocr_job._write_state(jd_cap, {'job_id': jid_cap, 'state': 'ocr'})
+    out_cap = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid_cap, timeout_ms=120, stall_ms=20, startup_ms=5000))
+    assert out_cap.get('event') == 'timeout' and out_cap.get('timed_out') is True, out_cap
+    assert out_cap.get('needs_main_vision') is False and out_cap.get('worker_seen') is False, out_cap
+    assert out_cap.get('event') != 'launch_vision', out_cap
+
     jid2 = 'J-wait-trusted-ok'
     jd2 = Path(cfg['outputDir']) / 'jobs' / jid2; jd2.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(jd2, {'job_id': jid2, 'state': 'evidence_ready', 'autoread_ready': True,
@@ -652,21 +722,34 @@ def test_wait_trusted_gate(td):
     out4 = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid4, timeout_ms=20000))
     assert out4.get('event') == 'launch_vision' and out4.get('ocr_retry_done') is True, out4
     assert time.time() - t3 < 1.0, 'finished OCR retries should return launch_vision early'
-    print('PASS wait-trusted gate: trusted OCR wins; otherwise launch_vision at deadline (or earlier on failure)')
+    print('PASS wait-trusted gate: trusted OCR wins; no-pid grace/watchdog split; neutral timeout without vision permission')
 
 
-def test_launch_and_wait_trusted_detached(td):
+def test_managed_run_and_deprecated_launch(td):
     from PIL import Image
-    import io, hashlib, copy
+    import io, copy
     import test_auto_reading as tar
-    d = Path(td) / 'launch-detached'; d.mkdir(exist_ok=True)
+    d = Path(td) / 'managed-run'; d.mkdir(exist_ok=True)
     cfg = _cfg(d)
     cfg['firstRunState'] = {'accoreConsoleState': 'not_found'}
     im = Image.new('RGB', (18, 18), 'white'); buf = io.BytesIO(); im.save(buf, format='PNG')
-    inp = d / 'launch.png'; inp.write_bytes(buf.getvalue())
+    inp = d / 'managed.png'; inp.write_bytes(buf.getvalue())
     prep = ocr_job.cmd_prepare(cfg, SimpleNamespace(file=str(inp), type=None, page=None, force=False))
     assert prep.get('ok') and prep.get('job_id'), prep
-    # cmd_launch reads the config file path from cfg._configPath.
+    job_id = prep['job_id']; jd = Path(prep['job_dir'])
+
+    # The legacy subcommand is only a deprecated compatibility reply: no state
+    # change, no pid, no worker.log and no child process.
+    state_before = (jd / 'state.json').read_bytes()
+    dep = ocr_job.cmd_launch(cfg, SimpleNamespace(job_id=job_id))
+    assert dep.get('ok') is False and dep.get('deprecated') is True and dep.get('job_id') == job_id, dep
+    assert 'removed' in dep.get('error', '') and 'run' in dep.get('hint', ''), dep
+    assert (jd / 'state.json').read_bytes() == state_before
+    assert not (jd / 'worker.log').exists() and not (jd / 'worker.heartbeat.json').exists()
+
+    # WorkBuddy Bash run_in_background=true runs this same real `run` entry in
+    # a separate process.  The foreground wait-trusted must see its pid and
+    # wake on the trusted OCR event (here with a stub tokenizer).
     Path(cfg['_configPath']).write_text(
         json.dumps({k: v for k, v in cfg.items() if k != '_configPath'}, ensure_ascii=False), encoding='utf-8')
     good = copy.deepcopy([t for t in tar._separate_evidence()['tokens'] if t.get('page') == 0])
@@ -678,24 +761,26 @@ def test_launch_and_wait_trusted_detached(td):
         'def _fake(cfg, image, page):\n'
         '    return [dict(t, page=page) for t in _tokens]\n'
         'ocr_evidence.extract_page_tokens = _fake\n', encoding='utf-8')
-    oldpp = os.environ.get('PYTHONPATH')
-    os.environ['PYTHONPATH'] = str(stubdir) + os.pathsep + str(HERE) + os.pathsep + (oldpp or '')
+    env = os.environ.copy()
+    env['PYTHONPATH'] = str(stubdir) + os.pathsep + str(HERE) + os.pathsep + env.get('PYTHONPATH', '')
+    proc = subprocess.Popen([sys.executable, str(HERE / 'ocr_job.py'), 'run', job_id, '--config', str(cfg['_configPath'])],
+                            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        t0 = time.time()
-        la = ocr_job.cmd_launch(cfg, SimpleNamespace(job_id=prep['job_id']))
-        assert la.get('ok') and la.get('launched') is True and la.get('worker_pid'), la
-        assert time.time() - t0 < 3.0, 'launch must return quickly while OCR continues'
-        wt = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=prep['job_id'], timeout_ms=20000))
+        wt = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=job_id, timeout_ms=20000))
         assert wt.get('event') == 'ocr_trusted' and wt.get('autoread_ready') is True, wt
-        pid = la.get('worker_pid')
-        deadline = time.time() + 15
-        while time.time() < deadline and ocr_job._pid_alive(pid, None):
-            time.sleep(0.1)
-        assert not ocr_job._pid_alive(pid, None), 'detached worker did not exit'
+        st = json.loads((jd / 'state.json').read_text(encoding='utf-8'))
+        pid = st.get('pid')
+        assert pid and pid != os.getpid() and st.get('worker_started_at_epoch'), st
+        assert (jd / 'worker.heartbeat.json').is_file()
+        hb = json.loads((jd / 'worker.heartbeat.json').read_text(encoding='utf-8'))
+        assert hb.get('pid') == pid and hb.get('epoch'), hb
+        assert ('worker started pid=%s' % pid) in (jd / 'job.log').read_text(encoding='utf-8')
+        proc.communicate(timeout=30)
+        assert proc.returncode == 0, 'run worker exit=%s' % proc.returncode
     finally:
-        if oldpp is None: os.environ.pop('PYTHONPATH', None)
-        else: os.environ['PYTHONPATH'] = oldpp
-    print('PASS launch + wait-trusted: detached OCR worker starts fast, trusted result is returned before deadline')
+        if proc.poll() is None:
+            proc.kill(); proc.wait(timeout=5)
+    print('PASS managed run + wait-trusted sees real pid and trusted event; legacy launch is deprecated and inert')
 
 
 def test_auto_upscale_after_rotation_fails(td):
@@ -744,7 +829,7 @@ def test_batch_each_job_has_own_wait_trusted_gate(td):
     for item in out['items']:
         jd = Path(cfg['outputDir']) / 'jobs' / item['job_id']
         st = ocr_job._read_state(jd) or {}
-        st['state'] = 'ocr'; st['launched_at_epoch'] = time.time()
+        st['state'] = 'ocr'; st['pid'] = os.getpid()
         ocr_job._write_state(jd, st)
     for item in out['items']:
         r = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=item['job_id'], timeout_ms=30))
@@ -781,10 +866,13 @@ def test_wait_trusted_event_signal(td):
     # No progress for the watchdog interval -> launch vision (not a deadlock).
     jid3 = 'J-wait-event-stall'
     jd3 = Path(cfg['outputDir']) / 'jobs' / jid3; jd3.mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd3, {'job_id': jid3, 'state': 'ocr', 'launched_at_epoch': time.time()})
+    ocr_job._write_state(jd3, {'job_id': jid3, 'state': 'ocr', 'pid': os.getpid()})
     t3 = time.time()
     r3 = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid3, timeout_ms=60000, stall_ms=250))
     assert r3.get('event') == 'launch_vision' and r3.get('ocr_signal') == 'stalled', r3
+    assert r3.get('ocr_alive') is True and r3.get('worker_seen') is True, r3
+    assert json.loads((jd3 / 'state.json').read_text(encoding='utf-8')).get('state') == 'ocr'
+    assert not (jd3 / 'vision' / 'stop.json').exists()
     assert 0.15 < time.time() - t3 < 2.0
     print('PASS wait-trusted event gate: first-pass untrusted launches immediately; trusted event awakens; only stalled worker hits watchdog')
 
@@ -796,9 +884,9 @@ def test_batch_gate_and_race_select(td):
         jd = Path(cfg['outputDir']) / 'jobs' / jid; jd.mkdir(parents=True, exist_ok=True)
         ocr_job._write_state(jd, {'job_id': jid, 'state': 'ocr', 'launched_at_epoch': time.time()})
     t = time.time()
-    items = batch_job._parallel_wait_trusted(cfg, ids, timeout_ms=400, stall_ms=100000)
+    items = batch_job._parallel_wait_trusted(cfg, ids, timeout_ms=2000, stall_ms=100000, startup_ms=300)
     dur = time.time() - t
-    assert len(items) == 2 and all(x.get('event') == 'launch_vision' and x.get('timed_out') for x in items), items
+    assert len(items) == 2 and all(x.get('event') == 'ocr_not_started' and not x.get('timed_out') for x in items), items
     assert dur < 0.8, 'parallel wait should take one timeout, not two: %.2fs' % dur
     # gate() with two trusted synthetic jobs returns both immediately and independently.
     gids = ['J-batchgate-a', 'J-batchgate-b']
@@ -806,26 +894,36 @@ def test_batch_gate_and_race_select(td):
         jd = Path(cfg['outputDir']) / 'jobs' / jid; jd.mkdir(parents=True, exist_ok=True)
         ocr_job._write_state(jd, {'job_id': jid, 'state': 'evidence_ready', 'autoread_ready': True,
                                     'evidence_issue_count': 0, 'evidence_json': str(jd / 'evidence.json')})
-    g = batch_job.cmd_gate(cfg, SimpleNamespace(job_ids=gids, timeout_ms=2000, stall_ms=2000, full=True))
+    real_launch = ocr_job.cmd_launch
+    def forbidden_launch(*a, **k):
+        raise AssertionError('batch_job.cmd_gate must never call cmd_launch')
+    ocr_job.cmd_launch = forbidden_launch
+    try:
+        g = batch_job.cmd_gate(cfg, SimpleNamespace(job_ids=gids, timeout_ms=2000, stall_ms=2000, full=True))
+    finally:
+        ocr_job.cmd_launch = real_launch
     assert g.get('ok') and g.get('trusted_job_ids') == gids, g
     assert all(x.get('event') == 'ocr_trusted' for x in g['items']), g['items']
+    assert all('launch' not in x for x in g['items']), 'gate must not carry old launch metadata'
+    assert g.get('not_started_job_ids') == [], g
     # Default gate output must stay concise and carry no instruction-like agent_prompt.
     cg = batch_job.cmd_gate(cfg, SimpleNamespace(job_ids=gids, timeout_ms=2000, stall_ms=2000, full=False))
     assert 'items' not in cg and cg.get('trusted_job_ids') == gids, cg
     assert 'agent_prompt' not in json.dumps(cg, ensure_ascii=False), cg
     # select-style race-wait returns one ready event immediately and leaves the other pending.
     rid = 'J-race-select-ready'; pid = 'J-race-select-pending'
-    rjd = Path(cfg['outputDir']) / 'jobs' / rid; (rjd / 'vision').mkdir(parents=True, exist_ok=True)
-    used = rjd / 'vision' / 'used.png'; used.write_bytes(b'x')
-    ocr_job._write_state(rjd, {'job_id': rid, 'state': 'evidence_ready', 'autoread_ready': False,
+    rjd = Path(cfg['outputDir']) / 'jobs' / rid
+    sha_r = 'c' * 64
+    used = _viewed_image(rjd, 'vision/used.png')
+    ocr_job._write_state(rjd, {'job_id': rid, 'state': 'evidence_ready', 'input_sha256': sha_r,
+                                 'autoread_ready': False, 'auto_retry_done': True,
                                  'evidence_issue_count': 0, 'evidence_json': str(rjd / 'evidence.json')})
-    (rjd / 'vision' / 'reading.json').write_text(json.dumps(
-        {'trusted': True, 'viewed_images': [str(used)]}), encoding='utf-8')
+    _write_vision(rjd, sha_r, viewed_images=[used])
     pjd = Path(cfg['outputDir']) / 'jobs' / pid; pjd.mkdir(parents=True, exist_ok=True)
     ocr_job._write_state(pjd, {'job_id': pid, 'state': 'ocr'})
     r = batch_job.cmd_race_wait_many(cfg, SimpleNamespace(job_ids=[rid, pid], timeout_ms=1000))
     assert r['events'] and r['events'][0]['job_id'] == rid and r['events'][0]['event'] == 'vision_ready', r
-    assert r['events'][0].get('viewed_images') == [str(used)], r['events'][0]
+    assert r['events'][0].get('viewed_images') == [used], r['events'][0]
     assert r['pending'] == [pid], r
     print('PASS batch gate + race-wait: parallel waiting; select-style event returns viewed_images and pending ids')
 
@@ -851,11 +949,13 @@ def test_vision_win_cancel_and_ocr_late_win(td):
     cfg = _cfg(td)
     # Vision becomes trusted while OCR is still doing its auto rotation/upscale.
     jid = 'J-vision-wins-retrying'
-    jd = Path(cfg['outputDir']) / 'jobs' / jid; (jd / 'vision').mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd, {'job_id': jid, 'state': 'evidence_ready', 'autoread_ready': False,
+    sha1 = '7' * 64
+    jd = Path(cfg['outputDir']) / 'jobs' / jid
+    ocr_job._write_state(jd, {'job_id': jid, 'state': 'evidence_ready', 'input_sha256': sha1,
+                               'autoread_ready': False,
                                'auto_retry_done': False, 'auto_retry_plan': 'rotation/upscale',
                                'evidence_issue_count': 0, 'evidence_json': str(jd / 'evidence.json')})
-    (jd / 'vision' / 'reading.json').write_text(json.dumps({'trusted': True, 'viewed_images': []}), encoding='utf-8')
+    _write_vision(jd, sha1)
     r = race_wait.watch(cfg, jid, timeout_ms=100)
     assert r['event'] == 'vision_ready' and r.get('ocr_cancelled') is True, r
     st = json.loads((jd / 'state.json').read_text(encoding='utf-8'))
@@ -864,26 +964,269 @@ def test_vision_win_cancel_and_ocr_late_win(td):
     # A late trustworthy OCR result (after its first pass failed) wins over a
     # vision reading that became ready around the same time: use OCR, stop vision.
     jid2 = 'J-ocr-late-win'
-    jd2 = Path(cfg['outputDir']) / 'jobs' / jid2; (jd2 / 'vision').mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd2, {'job_id': jid2, 'state': 'evidence_ready', 'autoread_ready': True,
+    sha2 = '8' * 64
+    jd2 = Path(cfg['outputDir']) / 'jobs' / jid2
+    ocr_job._write_state(jd2, {'job_id': jid2, 'state': 'evidence_ready', 'input_sha256': sha2,
+                                 'autoread_ready': True,
                                  'auto_retry_done': True, 'evidence_issue_count': 0,
                                  'evidence_json': str(jd2 / 'evidence.json')})
-    (jd2 / 'vision' / 'reading.json').write_text(json.dumps({'trusted': True}), encoding='utf-8')
+    _write_vision(jd2, sha2)
     r2 = race_wait.watch(cfg, jid2, timeout_ms=100)
     assert r2['event'] == 'ocr_ready' and r2.get('autoread_ready') is True, r2
     assert r2.get('winner') == 'ocr_text' and r2.get('vision_stopped') is True, r2
     assert (jd2 / 'vision' / 'stop.json').is_file()
     # A completed OCR (auto_retry_done true, not trusted) does not get spuriously cancel-called.
     jid3 = 'J-vision-wins-done-ocr'
-    jd3 = Path(cfg['outputDir']) / 'jobs' / jid3; (jd3 / 'vision').mkdir(parents=True, exist_ok=True)
-    ocr_job._write_state(jd3, {'job_id': jid3, 'state': 'evidence_ready', 'autoread_ready': False,
+    sha3 = '6' * 64
+    jd3 = Path(cfg['outputDir']) / 'jobs' / jid3
+    ocr_job._write_state(jd3, {'job_id': jid3, 'state': 'evidence_ready', 'input_sha256': sha3,
+                                 'autoread_ready': False,
                                  'auto_retry_done': True, 'evidence_issue_count': 0,
                                  'evidence_json': str(jd3 / 'evidence.json')})
-    (jd3 / 'vision' / 'reading.json').write_text(json.dumps({'trusted': True}), encoding='utf-8')
+    _write_vision(jd3, sha3)
     r3 = race_wait.watch(cfg, jid3, timeout_ms=100)
     assert r3['event'] == 'vision_ready' and r3.get('ocr_cancelled') is False, r3
     print('PASS vision-wins cancels still-retrying OCR; late trusted OCR stops vision and wins')
 
+
+
+def test_vision_prevalidation_and_both_untrusted(td):
+    cfg = _cfg(td)
+
+    def mk(jid, sha, **state_extra):
+        jd = Path(cfg['outputDir']) / 'jobs' / jid
+        st = {'job_id': jid, 'state': 'ocr', 'input_sha256': sha,
+              'evidence_json': str(jd / 'evidence.json')}
+        st.update(state_extra)
+        ocr_job._write_state(jd, st)
+        return jd
+
+    # trusted:true is not enough: low certainty is blocking in the same pure
+    # build_result(evidence=None) validation, so vision must not win/cancel OCR.
+    sha = '1' * 64
+    jid = 'J-val-low-certainty'; jd = mk(jid, sha)
+    _write_vision(jd, sha, certainty='low')
+    r = race_wait.watch(cfg, jid, timeout_ms=80)
+    assert r['event'] == 'both_untrusted' and r['vision_trusted'] is False, r
+    assert r['vision_uncertain'] is True and r['needs_main_vision'] is True, r
+    assert r.get('viewed_images') and Path(r['viewed_images'][0]).is_file(), r
+    assert not (jd / 'vision' / 'stop.json').exists()
+    st = json.loads((jd / 'state.json').read_text(encoding='utf-8'))
+    assert st.get('state') == 'ocr' and not st.get('winner') and not st.get('cancel_requested'), st
+
+    # Missing viewed_images cannot borrow request.json images for trust.  The
+    # fallback list is only for the main-view gate after explicit uncertainty.
+    sha = '2' * 64
+    jid = 'J-val-no-viewed'; jd = mk(jid, sha)
+    req_img = _viewed_image(jd, 'vision/request-page.png')
+    (jd / 'vision' / 'request.json').write_text(json.dumps(
+        {'images': [{'page': 0, 'path': req_img}]}), encoding='utf-8')
+    rd = _vision_reading(jd, sha, viewed_images=None)
+    (jd / 'vision' / 'reading.json').write_text(json.dumps(rd, ensure_ascii=False), encoding='utf-8')
+    r = race_wait.watch(cfg, jid, timeout_ms=80)
+    assert r['event'] == 'both_untrusted' and r['vision_trusted'] is False, r
+    assert req_img in r.get('viewed_images', []), r
+    assert not (jd / 'vision' / 'stop.json').exists()
+
+    # A path that does not exist, or a reading with mismatched task metadata,
+    # also fails the local prevalidation without reading OCR evidence.
+    jid = 'J-val-bad-viewed'; sha = '2' * 64; jd = mk(jid, sha)
+    rd = _vision_reading(jd, sha)
+    rd['viewed_images'] = [str(jd / 'not-there.png')]
+    (jd / 'vision').mkdir(exist_ok=True)
+    (jd / 'vision' / 'reading.json').write_text(json.dumps(rd, ensure_ascii=False), encoding='utf-8')
+    r = race_wait.watch(cfg, jid, timeout_ms=60)
+    assert r['event'] == 'both_untrusted' and r['vision_trusted'] is False, r
+    jid = 'J-val-sha-mismatch'; sha = '2' * 64; jd = mk(jid, sha)
+    _write_vision(jd, '9' * 64)
+    r = race_wait.watch(cfg, jid, timeout_ms=60)
+    assert r['event'] == 'both_untrusted' and r['vision_trusted'] is False, r
+
+    # Minimal XY-only vision reading is valid with evidence=None (generated
+    # point ids/order, default page 0, no certainty = unknown, no refs/area).
+    sha = '3' * 64
+    jid = 'J-val-minimal-xy'; jd = mk(jid, sha)
+    img = _viewed_image(jd)
+    rd = {'schema': READING_SCHEMA, 'input_sha256': sha, 'source': 'vision', 'trusted': True,
+          'viewed_images': [img],
+          'parcels': [{'id': 'p1', 'points': [{'x': 0, 'y': 0}, {'x': 0, 'y': 10}, {'x': 10, 'y': 10}]}]}
+    (jd / 'vision').mkdir(exist_ok=True)
+    (jd / 'vision' / 'reading.json').write_text(json.dumps(rd, ensure_ascii=False), encoding='utf-8')
+    r = race_wait.watch(cfg, jid, timeout_ms=100)
+    assert r['event'] == 'vision_ready' and r['vision_trusted'] is True, r
+    assert r.get('viewed_images') == [img], r
+
+    # Vision explicitly uncertain + OCR auto retry still running: keep waiting.
+    # Only when auto_retry_done becomes true does both_untrusted return the
+    # main-view permission fields (and never writes stop/winner).
+    sha = '4' * 64
+    jid = 'J-val-retry-wait'; jd = mk(jid, sha, state='evidence_ready', autoread_ready=False,
+                                       auto_retry_done=False, evidence_issue_count=0, tokens_count=5)
+    _write_vision(jd, sha, trusted=False)
+    import threading
+    def finish_retry():
+        time.sleep(0.28)
+        s = ocr_job._read_state(jd) or {}
+        s['auto_retry_done'] = True
+        ocr_job._write_state(jd, s)
+    th = threading.Thread(target=finish_retry); th.start()
+    t0 = time.monotonic()
+    r = race_wait.watch(cfg, jid, timeout_ms=2000)
+    elapsed = time.monotonic() - t0
+    th.join(2)
+    assert elapsed >= 0.2, 'must wait for auto_retry_done instead of returning early'
+    assert r['event'] == 'both_untrusted' and r['timed_out'] is False, r
+    assert r['needs_main_vision'] is True and r['vision_uncertain'] is True and r['vision_trusted'] is False, r
+    assert r['ocr_state'] == 'evidence_ready' and r['autoread_ready'] is False and r['auto_retry_done'] is True, r
+    assert r['evidence_issue_count'] == 0 and r['evidence_json'] == str(jd / 'evidence.json'), r
+    assert r.get('viewed_images') and all(Path(p).is_file() for p in r['viewed_images']), r
+    assert not (jd / 'vision' / 'stop.json').exists()
+    assert not json.loads((jd / 'state.json').read_text(encoding='utf-8')).get('winner')
+
+    # Safety timeout while retries are still flagged in-progress also yields
+    # both_untrusted (with timed_out=true), never plain timeout permission.
+    sha = '5' * 64
+    jid = 'J-val-retry-timeout'; jd = mk(jid, sha, state='evidence_ready', autoread_ready=False,
+                                           auto_retry_done=False, evidence_issue_count=0, tokens_count=5)
+    _write_vision(jd, sha, trusted=False)
+    r = race_wait.watch(cfg, jid, timeout_ms=120)
+    assert r['event'] == 'both_untrusted' and r['timed_out'] is True and r['needs_main_vision'] is True, r
+    assert r['auto_retry_done'] is False and r['ocr_state'] == 'evidence_ready', r
+    assert not (jd / 'vision' / 'stop.json').exists()
+
+    # OCR failed/cancelled plus an explicit uncertain vision reading is reported
+    # as both_untrusted, not masqueraded as a failed/cancelled request.
+    for i, stname in enumerate(('failed', 'cancelled')):
+        sha = ('%x' % (10 + i)) * 64
+        jid = 'J-val-ocr-' + stname; jd = mk(jid, sha, state=stname,
+                                             error='boom' if stname == 'failed' else None)
+        _write_vision(jd, sha, trusted=False)
+        r = race_wait.watch(cfg, jid, timeout_ms=80)
+        assert r['event'] == 'both_untrusted' and r['ok'] is True, r
+        assert r['ocr_state'] == stname and r['timed_out'] is False, r
+        assert r['needs_main_vision'] is True and r['vision_uncertain'] is True, r
+
+    # Malformed reading JSON is still an explicit vision-uncertain report.
+    sha = 'd' * 64
+    jid = 'J-val-malformed'; jd = mk(jid, sha, state='failed', error='boom')
+    (jd / 'vision').mkdir(parents=True, exist_ok=True)
+    (jd / 'vision' / 'reading.json').write_text('{not json', encoding='utf-8')
+    r = race_wait.watch(cfg, jid, timeout_ms=80)
+    assert r['event'] == 'both_untrusted' and r['vision_uncertain'] is True, r
+
+    # Prevalidation is cached by reading path/mtime and always passes evidence=None.
+    import reading_submit
+    sha = 'e' * 64
+    jid = 'J-val-cache'; jd = mk(jid, sha)
+    _write_vision(jd, sha)
+    real_build = reading_submit.build_result
+    calls = []
+    def fake_build(reading, evidence=None, **kw):
+        calls.append(evidence)
+        return {'review_state': {'status': 'needs_correction'}}
+    reading_submit.build_result = fake_build
+    try:
+        r = race_wait.watch(cfg, jid, timeout_ms=350)
+    finally:
+        reading_submit.build_result = real_build
+    assert r['event'] == 'both_untrusted' and r['vision_uncertain'] is True, r
+    assert calls == [None], 'build_result must be called once (path/mtime cache) with evidence=None: %r' % calls
+    print('PASS vision prevalidation + both_untrusted retry/timeout/failure fields + cache')
+
+def test_heartbeat_startup_and_p1_fields(td):
+    import io
+    from PIL import Image
+    cfg = _cfg(td)
+
+    # A live worker that only refreshes its independent heartbeat (as during a
+    # slow OCR model load) must not be reported as stalled.
+    jid = 'J-hb-slow-load'
+    jd = Path(cfg['outputDir']) / 'jobs' / jid
+    ocr_job._write_state(jd, {'job_id': jid, 'state': 'ocr', 'pid': os.getpid(),
+                               'input_sha256': 'a' * 64})
+    old_hb = ocr_job.OCR_HEARTBEAT_MS
+    ocr_job.OCR_HEARTBEAT_MS = 50
+    stop = None
+    try:
+        stop = ocr_job._start_worker_heartbeat(jd)
+        hb0 = json.loads((jd / 'worker.heartbeat.json').read_text(encoding='utf-8'))
+        assert hb0.get('pid') == os.getpid() and hb0.get('epoch'), hb0
+        seen = {}
+        import threading
+        def probe_and_flip():
+            time.sleep(0.30)
+            hb1 = json.loads((jd / 'worker.heartbeat.json').read_text(encoding='utf-8'))
+            seen['hb1'] = hb1.get('epoch')
+            seen['state_at_probe'] = (ocr_job._read_state(jd) or {}).get('state')
+            time.sleep(0.35)
+            s = ocr_job._read_state(jd) or {}
+            s.update({'state': 'evidence_ready', 'autoread_ready': True,
+                      'auto_retry_done': True, 'evidence_issue_count': 0})
+            ocr_job._write_state(jd, s)
+        th = threading.Thread(target=probe_and_flip); th.start()
+        t0 = time.monotonic()
+        r = ocr_job.cmd_wait_trusted(cfg, SimpleNamespace(job_id=jid, timeout_ms=4000, stall_ms=180))
+        elapsed = time.monotonic() - t0
+        th.join(2)
+        assert r.get('event') == 'ocr_trusted' and r.get('trusted') is True, r
+        assert elapsed >= 0.55, 'heartbeat should keep a slow loading worker alive; elapsed=%.2f' % elapsed
+        assert seen.get('state_at_probe') == 'ocr', seen
+        assert seen.get('hb1', 0) > hb0.get('epoch', 0), (hb0, seen)
+
+        # status / batch status expose worker_alive + heartbeat_age_ms.
+        ss = ocr_job.cmd_status(cfg, SimpleNamespace(job_id=jid))
+        assert ss.get('worker_alive') is True, ss
+        assert isinstance(ss.get('heartbeat_age_ms'), int) and ss['heartbeat_age_ms'] >= 0, ss
+        bs = batch_job.cmd_status(cfg, SimpleNamespace(job_ids=[jid]))['items'][0]
+        assert bs.get('worker_alive') is True and isinstance(bs.get('heartbeat_age_ms'), int), bs
+        assert bs.get('ocr_winner_ready') is True, bs
+    finally:
+        ocr_job.OCR_HEARTBEAT_MS = old_hb
+        if stop is not None:
+            stop.set()
+
+    # Missing autoread_ready is never enough in batch status either.
+    jid_missing = 'J-hb-status-unknown'
+    jd_missing = Path(cfg['outputDir']) / 'jobs' / jid_missing
+    ocr_job._write_state(jd_missing, {'job_id': jid_missing, 'state': 'evidence_ready',
+                                       'evidence_issue_count': 0, 'evidence_json': str(jd_missing / 'missing.json'),
+                                       'tokens_count': 1})
+    bs2 = batch_job.cmd_status(cfg, SimpleNamespace(job_ids=[jid_missing]))['items'][0]
+    assert bs2.get('ocr_winner_ready') is False and bs2.get('autoread_ready') is None, bs2
+
+    # Explicit cancel of a queued/no-pid job says plainly that no worker existed
+    # and nothing was killed.
+    cdir = Path(td) / 'queued-cancel'; cdir.mkdir(exist_ok=True)
+    ccfg = _cfg(cdir)
+    im = Image.new('RGB', (17, 17), 'white'); buf = io.BytesIO(); im.save(buf, format='PNG')
+    inp = cdir / 'queued-cancel.png'; inp.write_bytes(buf.getvalue())
+    prep = ocr_job.cmd_prepare(ccfg, SimpleNamespace(file=str(inp), type=None, page=None, force=False))
+    assert prep.get('ok') and prep.get('job_id'), prep
+    cj = Path(prep['job_dir'])
+    out = ocr_job.cmd_cancel(ccfg, SimpleNamespace(job_id=prep['job_id']))
+    assert out.get('cancelled') is True and out.get('killed') is False, out
+    assert out.get('worker_present') is False and out.get('reason'), out
+    assert 'no worker pid' in out.get('reason', ''), out
+    cst = json.loads((cj / 'state.json').read_text(encoding='utf-8'))
+    assert cst.get('state') == 'cancelled' and cst.get('cancel_requested') is True, cst
+
+    # prepare --force must replace an orphan queued/no-pid job with a new id,
+    # but a live rendering/ocr pid is never duplicated even under --force.
+    fdir = Path(td) / 'force-prepare'; fdir.mkdir(exist_ok=True)
+    fcfg = _cfg(fdir)
+    im2 = Image.new('RGB', (18, 18), 'orange'); buf2 = io.BytesIO(); im2.save(buf2, format='PNG')
+    finp = fdir / 'force.png'; finp.write_bytes(buf2.getvalue())
+    p1 = ocr_job.cmd_prepare(fcfg, SimpleNamespace(file=str(finp), type=None, page=None, force=False))
+    assert p1.get('ok') and p1.get('job_id') and p1.get('state') == 'queued', p1
+    p2 = ocr_job.cmd_prepare(fcfg, SimpleNamespace(file=str(finp), type=None, page=None, force=True))
+    assert p2.get('ok') and p2.get('job_id') and p2['job_id'] != p1['job_id'], (p1, p2)
+    jd2 = Path(p2['job_dir'])
+    st2 = ocr_job._read_state(jd2) or {}
+    st2.update({'state': 'rendering', 'pid': os.getpid()})
+    ocr_job._write_state(jd2, st2)
+    p3 = ocr_job.cmd_prepare(fcfg, SimpleNamespace(file=str(finp), type=None, page=None, force=True))
+    assert p3.get('ok') and p3.get('job_id') == p2['job_id'], (p2, p3)
+    print('PASS heartbeat keeps slow load alive; status fields; queued cancel honesty; prepare --force orphan vs live pid')
 
 
 def main():
@@ -904,7 +1247,7 @@ def main():
         test_run_auto_rotation(td)
         test_wait_trusted_gate(td)
         test_batch_each_job_has_own_wait_trusted_gate(td)
-        test_launch_and_wait_trusted_detached(td)
+        test_managed_run_and_deprecated_launch(td)
         test_auto_upscale_after_rotation_fails(td)
         test_source_copy_hash_dedupe(td)
         test_by_key_cache_version_gate(td)
@@ -912,6 +1255,8 @@ def main():
         test_batch_gate_and_race_select(td)
         test_vision_retry_enhance(td)
         test_vision_win_cancel_and_ocr_late_win(td)
+        test_vision_prevalidation_and_both_untrusted(td)
+        test_heartbeat_startup_and_p1_fields(td)
     print("PASS all ocr_job protocol tests")
     return 0
 

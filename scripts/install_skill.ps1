@@ -59,7 +59,7 @@ $cfgPath = Join-Path $SkillDir 'config.json'
 $versionFile = Join-Path $scriptDir 'VERSION'
 $installVersion = ''
 if (Test-Path -LiteralPath $versionFile) { $installVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim() }
-if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.0' }
+if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.1' }
 $existingConfig = $null
 if (Test-Path -LiteralPath $cfgPath) {
     try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -206,7 +206,7 @@ if (-not $SkipDependencies) {
 foreach ($req in @('ocr_evidence.py','ocr_job.py','reading_submit.py','upgrade_migrate.py','install_manifest.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $scriptDir $req))) { throw ('required release file missing: ' + $req) }
 }
-Write-Host '[xyocr] 1.2.0 evidence / reading / job modules present.'
+Write-Host '[xyocr] 1.2.1 evidence / reading / job modules present.'
 
 $oldManifestTmp = Join-Path $env:TEMP ('xyocr-old-manifest-' + $PID + '.json')
 $oldConfigTmp = Join-Path $env:TEMP ('xyocr-old-config-' + $PID + '.json')
@@ -393,7 +393,7 @@ if (Test-Path -LiteralPath $oldConfigTmp) { Remove-Item -LiteralPath $oldConfigT
 
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
-Write-Host '[xyocr] v1.2.0: OCR token evidence + model reading_submit, scope-aware review/confirm cache, background OCR job, AutoCAD state machine.'
+Write-Host '[xyocr] v1.2.1: OCR token evidence + model reading_submit, scope-aware review/confirm cache, host-managed background OCR job, AutoCAD state machine.'
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR evidence pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'

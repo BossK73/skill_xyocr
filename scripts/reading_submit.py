@@ -236,9 +236,19 @@ def build_result(reading, evidence=None, evidence_path=None, cfg=None,
                     book.add("point_id_unverified",
                              "%s 点 %s 的点号未在 OCR 文本中找到（可能是按序号或边长推断的）；请核对原图后确认。" % (pid, point_id),
                              blocking=True, parcel_id=pid, point_id=point_id, page=page)
-            certainty = pt.get("certainty")
-            if certainty not in (None, "high", "medium", "low"):
-                certainty = "medium"
+            raw_certainty = pt.get("certainty")
+            certainty = "unknown"
+            if raw_certainty is not None:
+                ctext = raw_certainty.strip().lower() if isinstance(raw_certainty, str) else str(raw_certainty).strip()
+                if ctext in ("high", "medium", "low"):
+                    certainty = ctext
+                elif ctext:
+                    # Unknown non-empty values stay unknown and only add a
+                    # non-blocking warning; never silently coerce them to medium.
+                    book.add("certainty_unrecognized",
+                             "%s 点 %s 的 certainty=%s 无法识别，已保留 unknown（非阻塞警告）。" % (pid, point_id, ctext[:40]),
+                             blocking=False, parcel_id=pid, point_id=point_id, page=page,
+                             observed=raw_certainty)
             kid = {"point_id": point_id, "point_id_source": ("generated" if generated_pid else "reading"),
                    "x": round(float(x), 6), "y": round(float(y), 6),
                    "page": page, "source": str(pt.get("source") or src), "certainty": certainty,

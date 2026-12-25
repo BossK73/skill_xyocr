@@ -27,11 +27,11 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 按 WorkBuddy 开放平台 Skill 规范（https://open.workbuddy.cn/docs/skill）与 AGENTS.md：
 
 - 技能是一个目录，根目录必须有 SKILL.md；YAML frontmatter + Markdown 正文。
-- 必需 frontmatter：name、display_name、display_name_en、description、description_zh、description_en、version、author；可选 allowed-tools、examples_zh/en。1.2.0 的 allowed-tools 含 Bash, Read, Agent, TaskStop, ViewImage。
+- 必需 frontmatter：name、display_name、display_name_en、description、description_zh、description_en、version、author；可选 allowed-tools、examples_zh/en。allowed-tools 含 Bash, Read, Agent, TaskStop, ViewImage。
 - 资源与许可证在技能目录内：scripts/、third_party_notices/、根级许可证。
 - flat zip：根层直接 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，无外层 xyocr/。
 - 总大小 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验。
-- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.0）。
+- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.1）。
 
 ## 源 → 包映射
 
