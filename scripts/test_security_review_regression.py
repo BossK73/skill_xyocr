@@ -31,10 +31,10 @@ def frontmatter(text: str) -> dict[str, str]:
 def main() -> int:
     text = SKILL.read_text(encoding='utf-8')
     fm = frontmatter(text)
-    assert fm.get('version') == '1.2.4', fm.get('version')
-    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.4'
+    assert fm.get('version') == '1.2.5', fm.get('version')
+    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.5'
     for key in ('description', 'description_zh', 'description_en'):
-        assert '1.2.4' in fm.get(key, ''), key + ' is not updated for 1.2.4'
+        assert '1.2.5' in fm.get(key, ''), key + ' is not updated for 1.2.5'
 
     # Whitespace/emphasis-insensitive: these fragments are from the 1.2.1
     # wording that triggered WorkBuddy's classifier and must not return.
@@ -50,7 +50,19 @@ def main() -> int:
                    '原表自带的面积/亩等文字不算禁用词', 'CSV 导出不需要先'):
         assert phrase in text, 'missing silent/no-log contract: ' + phrase
 
-    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; version metadata is 1.2.4')
+    # 1.2.5: the final reply is short and user-facing.  The review token and
+    # internal review metadata stay in tool output; the raw --show-review
+    # markdown is not forwarded.
+    for phrase in ('不得显示 `REVIEW_TOKEN=` 行或 token 值',
+                   '| 序号 | 点号 | X | Y |',
+                   '请确认是否按以上结果绘制？',
+                   '不整段粘贴 `--show-review` 原文',
+                   '按「交互约定」的最终回复模板'):
+        assert phrase in text, 'missing concise-reply contract: ' + phrase
+    assert '原表整段原样转发' not in compact, 'verbose raw-table reply contract is back'
+    assert '**表格原样转发**' not in text, 'verbose raw-table reply contract is back'
+
+    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; concise reply hides REVIEW_TOKEN; version metadata is 1.2.5')
     return 0
 
 

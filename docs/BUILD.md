@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 - 资源与许可证在技能目录内：scripts/、third_party_notices/、根级许可证。
 - flat zip：根层直接 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，无外层 xyocr/。
 - 总大小 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验。
-- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.4）。
+- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.5）。
 
 ## 源 → 包映射
 

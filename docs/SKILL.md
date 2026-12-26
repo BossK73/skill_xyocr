@@ -2,10 +2,10 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.4 版修正绘图确认回执的写入时机，并明确 FILEDIA 恢复失败时的交付状态。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.4 版修正绘图确认回执的写入时机，并明确 FILEDIA 恢复失败时的交付状态。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.4 fixes the timing of the drawing confirmation receipt and clarifies delivery state when FILEDIA cannot be restored.
-version: 1.2.4
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.5 版简化模型回复，改善用户体验。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.5 版简化模型回复，改善用户体验。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.5 simplifies model replies and improves user experience.
+version: 1.2.5
 author: 李靖康
 allowed-tools: Bash, Read, Agent, TaskStop, ViewImage, PowerShell
 examples_zh:
@@ -18,7 +18,7 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.4
+# xyocr 1.2.5
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
@@ -29,11 +29,11 @@ WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具*
 - **读图顺序**：先由 Viewimage 子代理尝试读图；只有 §2 的主代理看图条件（子代理不可用/仍存疑）成立时，才由主代理查看存疑页。
 - **静默、不写 Markdown 日志**：用户明确要求本技能不写任何 Markdown 日志、工作记忆或进度/说明文档（包括 WorkBuddy 的 `<workspace>\.workbuddy\memory\*.md`）；只由脚本写 JSON/CSV/DWG/DXF/运行日志。不要输出思考过程、分析、计划或进度，直接调用工具，只在最后按 §4 回表；不复述工具 JSON。
 - `draw_dwg.py` 只在用户确认当前结果后调用。用户本轮开头已明确预授权「无存疑点的结果直接绘制，存疑的再确认」时，提交时加 `--preauthorize-ready --preauthorize-note '<用户原话>'`；只有 `preauthorize_ready:true` 且无未决 issue 的 `ready` 结果可免确认直接 draw。有 issue 仍逐条展示并确认；更正或选宗地后旧预授权失效，需重新确认。
-- **最终回复**：一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」+ 返回的原始表格 + issues。读 token、配对、写 reading、校验等中间过程留在工具调用里，不写进回复，也不加“接下来我会…”之类播报。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表整段原样转发，原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。
+- **最终回复**：第一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」，空一行后只列「序号 | 点号 | X | Y」四列点表（模板：`| 序号 | 点号 | X | Y |`），有未决 issue 时在表后按原 message 用白话逐条说明（页码写「第 N 页」），末尾只问「请确认是否按以上结果绘制？」。**不得显示 `REVIEW_TOKEN=` 行或 token 值**；saved_to、文件路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking 等内部字段也不给用户看，不复述工具 JSON，不加“接下来我会…”之类播报。坐标和点号照原表逐字抄，不改数、不四舍五入、不省点。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。
 - 回复聚焦识别结果，不展开子代理、TaskStop 或竞速细节；后台 OCR 的 `task_id` 与收尾按 §1 C 用 `TaskOutput(block=true)` 消费。`<task-notification>`/`<teammate-message>` 是宿主通知，不针对通知文字另写回复。
 - 每次只读当前步骤所需输出一次；除首次使用或脚本报缺配置外，不先 Read config.json、不 Glob 目录、不跑 readiness/probe，也不重复 cat evidence/state。
 
-- **表格原样转发**：按文件顺序直接粘贴各 `reading_submit --show-review` 返回的原始表格；不手工重排、压缩或拼列，也不另写说明。
+- **精简点表**：从 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）的返回里取数，按文件顺序重排成上面的四列点表；不整段粘贴 `--show-review` 原文。多宗地加「宗地」列，多页加「页码」列。点号、X、Y 逐字照抄，不改数。
 
 ## 0. 开始前：已初始化直接查；首次/损坏先查缓存
 
@@ -49,15 +49,16 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 - **已初始化但 `prepare` miss 且 `ocr_ready:false`**（依赖/模型被手动删）：不按 B 启动 OCR；直接用返回的 `request_path`/`agent_name` 按 §2 建 Viewimage 子代理并 `race_wait`，同时按上面第 3 步在后台跑完整 `install_skill.ps1` 修复。
 - 用户本轮明确 `--force` 重识别时：给快查 `--force` 或 `prepare --force` 跳过缓存。
 
-## 1. 每个文件：先查识别缓存；未命中再 OCR / Viewimage
+## 1. 每个文件：先查找缓存；未命中再识别
 
-**A. 先查识别缓存：`prepare --show-review`（命中直接回表；未命中才准备页图与识别）**
+**A. 查找缓存：`prepare --show-review`（命中就直接用已有结果；未命中才准备识别）**
 
 ```bash
 "<py>" "<skill>/scripts/ocr_job.py" prepare "<文件路径>" [--page <1-based页/范围>] [--force] --show-review --config "<cfg>"
 ```
 
-- 本步 Bash 的 `description` 写“先查识别缓存（命中直接回表）”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“准备页图并创建识别任务（缓存已查过）”；不得第二次查询同一文件的缓存。** `--skip-cache-lookup` 只跳过 result lookup；by_key / evidence 复用仍会发生，所以输出仍是 job JSON，不是表格。
+- 本步 Bash 的 `description` 写“查找缓存，若有命中直接引用”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“未命中缓存，准备识别”；不得第二次查询同一文件的缓存。** `--skip-cache-lookup` 只跳过 result lookup；by_key / evidence 复用仍会发生，所以输出仍是 job JSON，不是表格。
+- 其他 Bash 的 `description` 也只写用户看得懂的一句白话（如「等待识别结果」「绘制用地红线」），不写 § 号、脚本名、参数或内部术语。
 - 输出以 `## 识别结果` 开头（含 `REVIEW_TOKEN=`）：结果缓存已命中；它就是 `review_result.py` 同款的完整表格。直接按 §4 展示确认——不调 `review_result.py`，不进入 B，不渲染页图、不启动 vision/OCR/子代理，也不再 `prepare`。本轮仍须确认。
 - 否则是未命中的 job JSON（含 `job_id`）：`ocr_ready:true`（或省略）按 B 继续；`ocr_ready:false` 按 §0c 的缺依赖路径，**不要启动 B**。`--force` 按用户要求跳过缓存直接准备，不会返回命中表；若旧 worker 仍存活，`--force` 也返回该 job、不重复启动。
 - 未命中时，`prepare` 已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`；无需再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出不含 `agent_prompt`；Agent 的 prompt 用下面固定模板自拼。
@@ -136,9 +137,9 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 
 ## 4. 确认（硬门禁）
 
-1. 直接把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的表格和 issues 给用户，明确问是否按当前结果确认/绘制；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。
+1. 按「交互约定」的最终回复模板，把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的点表与 issues 精简后给用户，末尾明确问「请确认是否按以上结果绘制？」（不显示 REVIEW_TOKEN）；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。
 2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`。
-3. 用户给更正：按其原话写 patch → `apply_corrections.py --input <saved_to> --patch <patch.json> --config <cfg>`。动作：`set_point`（x/y/page/point_id/converted_x/converted_y）、`add_point`（parcel_id/point_id/after_point_id/x/y/page）、`delete_point`、`dismiss_issue`。产生新 revision + diff + 新 review_token；自动重算面积、重验几何 issue，并复核重复点号/面积差等指标；用返回 markdown 重新展示并**再次确认**；旧 token 返回 `STALE_REVIEW_RESULT`。更正后旧预授权失效。
+3. 用户给更正：按其原话写 patch → `apply_corrections.py --input <saved_to> --patch <patch.json> --config <cfg>`。动作：`set_point`（x/y/page/point_id/converted_x/converted_y）、`add_point`（parcel_id/point_id/after_point_id/x/y/page）、`delete_point`、`dismiss_issue`。产生新 revision + diff + 新 review_token；自动重算面积、重验几何 issue，并复核重复点号/面积差等指标；按「交互约定」的最终回复模板重新展示并**再次确认**；旧 token 返回 `STALE_REVIEW_RESULT`。更正后旧预授权失效。
 4. 用户指定宗地：`result_select.py --input <saved_to> --parcel '<条件>' --config <cfg>` 生成独立 scope；仍展示确认；不继承父预授权。
 5. `review_result.py --limit N` 是截断视图（`partial`，不给可绘图 token）；完整确认必须不带 --limit。`--json` 输出 review_state/markdown/token。
 
@@ -163,7 +164,7 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 ## 7. 缓存 / 范围 / 排错
 
 - 缓存键 `input_sha256 + scope`（full、pages:<0-based>、parcel:<ids>）；`latest.json` 只指用户确认过的 full 结果；revision 文件永不覆盖，确认只对当前 revision/token 有效；`--out` 拒绝覆盖已有文件。
-- 单文件优先入口是 §0 的 Bash 快查：`wb_cache_lookup.sh` 用 WorkBuddy 自带 Python 跑 `ocr_job.py lookup`（标准库，无需 venv），命中 stdout 直接打印整表 + `REVIEW_TOKEN`（不建 job、不渲染页图、不启动 OCR/子代理）。未命中后已初始化走 §1 A 的 `prepare --show-review`（命中直接回表；未命中才准备页图）。仅快查报 `workbuddy_python_not_found` 才用 PowerShell 兜底：`wb_cache_lookup.ps1 -ShowReview` 回 JSON `cache_hit:true`+`review_path`，用 Bash `cat "<review_path>"` 读 UTF-8 文件（PowerShell 工具会吞空行，不能直接复制其文本）。`prepare` 不带 `--show-review` 时仍输出原 JSON，`batch_job.py` 流程不变。
+- 单文件优先入口是 §0 的 Bash 快查：`wb_cache_lookup.sh` 用 WorkBuddy 自带 Python 跑 `ocr_job.py lookup`（标准库，无需 venv），命中 stdout 直接打印整表 + `REVIEW_TOKEN`（不建 job、不渲染页图、不启动 OCR/子代理）。未命中后已初始化走 §1 A 的 `prepare --show-review`（命中就用已有结果；未命中才准备识别）。仅快查报 `workbuddy_python_not_found` 才用 PowerShell 兜底：`wb_cache_lookup.ps1 -ShowReview` 回 JSON `cache_hit:true`+`review_path`，用 Bash `cat "<review_path>"` 读 UTF-8 文件（PowerShell 工具会吞空行，不能直接复制其文本）。`prepare` 不带 `--show-review` 时仍输出原 JSON，`batch_job.py` 流程不变。
 - `ok:false` 才是请求级失败：把 error/hint 告诉用户。`ok:true` 但 `needs_correction` 是待核对草稿，别丢。
 - 数据在 `outputDir`（安装默认 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\objects`）：`jobs/<job_id>/`（state.json、vision/...）、`evidence/<sha12>-<scope>/`（evidence.json、pages/page-NNN.png）、`sources/<sha12>-<原文件名>`（按完整 sha 去重的输入副本）、`index/{current,confirmed}/`、`confirmations/`、`readings/`。初稿 `<artifact_base>.json`，更正 `<artifact_base>-rNN.json`；CSV/DWG/DXF 默认写会话工作区或 `--deliver-dir`。
 - 日志在 `logDir`（安装默认同级的 `logs`）：`activity.log`（成功一行）；严重错误才写 `draw_dwg.log`、`draw_dwg_accore.log`、`autocad-preflight.log`、`upgrade.log`。

@@ -1,4 +1,4 @@
-# xyocr third-party licenses and NOTICE audit (1.2.4)
+# xyocr third-party licenses and NOTICE audit (1.2.5)
 
 工程依赖清点，不是法律意见。运行环境由 `uv sync --locked` 按 `scripts/uv.lock` 建立（Python 3.12.16，15 个 Python 发行包）；模型与 venv 不随 skill zip 分发。完整字段见 `THIRD_PARTY_INVENTORY.csv`。
 
