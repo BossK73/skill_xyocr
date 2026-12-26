@@ -246,14 +246,6 @@ def main(argv=None):
                 return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。若用户本轮开头已明确预授权无存疑即画，reading_submit/ocr_job autoread 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
             if supplied_token != expected_token:
                 return json.dumps(_result(False, error='确认令牌无效：结果已变化，请重新展示最新结果并取得用户确认', needs_confirmation=True, hint='重新展示最新识别结果，用户确认后使用新 review_token。', review_token=expected_token), ensure_ascii=False)
-        # Valid token (or a recorded user preauthorization for a ready, no-open-issue
-        # result) => record the receipt and update the confirmed index before drawing.
-        try:
-            result_store.confirm_result(Path(cfg['outputDir']), args.input,
-                                         token=None if preauthorized_ready else supplied_token,
-                                         note='preauthorized ready result' if preauthorized_ready else 'draw_dwg confirmation')
-        except Exception as exc:
-            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: ' + str(exc), needs_confirmation=True, review_token=expected_token), ensure_ascii=False)
         swap_xy = bool(cfg.get('swapXY', True))
         accore = str(cfg.get('accoreConsoleExe') or '')
         wanted = _parse_order_filter(args.order)
@@ -285,6 +277,17 @@ def main(argv=None):
             template = script_dir.parent / 'assets' / 'empty_r2010.dwg'
         if not lsp.is_file() or not template.is_file():
             return json.dumps(_result(False, error='xyocr drawing assets missing', hint='Reinstall the complete xyocr SKILL kit (scripts/BatchPolyLine.lsp and scripts/empty_r2010.dwg).'), ensure_ascii=False)
+        # Record the confirmation only after all request/result validation succeeds
+        # (--parcel match, --order, group sizes, assets).  Invalid options must not
+        # leave a confirmation receipt or a confirmed index behind.  confirm_result
+        # is idempotent for the same token, so a prior confirm_result.py call is not
+        # duplicated by this internal call.
+        try:
+            result_store.confirm_result(Path(cfg['outputDir']), args.input,
+                                         token=None if preauthorized_ready else supplied_token,
+                                         note='preauthorized ready result' if preauthorized_ready else 'draw_dwg confirmation')
+        except Exception as exc:
+            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: ' + str(exc), needs_confirmation=True, review_token=expected_token), ensure_ascii=False)
         artifact_base = str(data.get('artifact_base') or Path(args.input).stem)
         if args.parcel and not data.get('selection'):
             artifact_base += '-' + re.sub(r'[^A-Za-z0-9_.-]+', '_', str(matches[0].get('id') or 'parcel'))
@@ -370,7 +373,7 @@ def main(argv=None):
         shutil.move(str(work_dwg), str(dwg_path))
         shutil.move(str(work_dxf), str(dxf_path))
         success = True
-        result = _result(True, dwg_path=str(dwg_path), dxf_path=str(dxf_path), dxf_bytes=dxf_bytes, points_drawn=total_drawn, closed=True, engine='accoreconsole_lisp', dwg_version=versions[magic], xy_swapped=swap_xy, parcels_drawn=len(details), parcel_details=details, orders=[o for g in groups for o in g['orders']], elapsed_ms=int(round((time.perf_counter() - t0) * 1000)))
+        result = _result(True, dwg_path=str(dwg_path), dxf_path=str(dxf_path), dxf_bytes=dxf_bytes, points_drawn=total_drawn, closed=True, engine='accoreconsole_lisp', dwg_version=versions[magic], xy_swapped=swap_xy, parcels_drawn=len(details), parcel_details=details, orders=[o for g in groups for o in g['orders']], artifacts_written=True, elapsed_ms=int(round((time.perf_counter() - t0) * 1000)))
         result['filedia_restored'] = bool((filedia_restore or {}).get('ok'))
         if filedia_restore and not filedia_restore.get('ok'):
             result['filedia_restore_error'] = filedia_restore.get('error', '')

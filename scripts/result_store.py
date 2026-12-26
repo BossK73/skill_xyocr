@@ -197,6 +197,35 @@ def confirm_result(output_dir, doc_path, token=None, note=''):
         raise ValueError('STALE_REVIEW_RESULT: this document is not the current revision for its scope')
     if not derivation_still_current(output_dir, doc):
         raise ValueError('STALE_REVIEW_RESULT: the result this subset was derived from is no longer current')
+    def write_confirmed_index(receipt_doc, receipt_path):
+        crecord = dict(rec)
+        crecord.update({'confirmed_at': receipt_doc['confirmed_at'],
+                        'revision': int(receipt_doc.get('revision') or 0),
+                        'review_token': current_token, 'result_json': str(p),
+                        'accepted_blocking_issue_ids': receipt_doc.get('accepted_blocking_issue_ids') or [],
+                        'confirmation_receipt': str(receipt_path), 'stale': False})
+        if scope['kind'] != 'full':
+            df = doc.get('derived_from') if isinstance(doc.get('derived_from'), dict) else {}
+            if df.get('revision') is not None:
+                crecord['parent_full_revision'] = df.get('revision')
+        write_record(output_dir, 'confirmed', sha, scope, crecord)
+    # The same token on the same current revision is the same user confirmation:
+    # return the original receipt and keep its timestamp instead of writing a
+    # duplicate (draw_dwg.py calls confirm_result after a prior confirm_result.py).
+    prev = doc.get('confirmation')
+    if isinstance(prev, dict) and str(prev.get('review_token') or '') == current_token:
+        prev_path = Path(str(prev.get('receipt') or ''))
+        prev_receipt = None
+        if prev_path.is_file():
+            try:
+                prev_receipt = read_json(prev_path)
+            except Exception:
+                prev_receipt = None
+        if (isinstance(prev_receipt, dict) and prev_receipt.get('schema') == CONFIRMATION_SCHEMA
+                and str(prev_receipt.get('review_token') or '') == current_token
+                and int(prev_receipt.get('revision') or 0) == int(doc.get('revision') or 0)):
+            write_confirmed_index(prev_receipt, prev_path)
+            return prev_receipt
     confirmed_at = now_iso()
     accepted = [i.get('id') for i in (doc.get('issues') or []) if isinstance(i, dict) and i.get('blocking') and is_open(i)]
     receipt = {'schema': CONFIRMATION_SCHEMA, 'input_sha256': sha, 'scope': scope,
@@ -213,16 +242,7 @@ def confirm_result(output_dir, doc_path, token=None, note=''):
                            'revision': receipt['revision'], 'accepted_blocking_issue_ids': accepted,
                            'note': str(note or ''), 'receipt': str(rp)}
     atomic_write_json(p, doc)
-    crecord = dict(rec)
-    crecord.update({'confirmed_at': confirmed_at, 'revision': receipt['revision'],
-                    'review_token': current_token, 'result_json': str(p),
-                    'accepted_blocking_issue_ids': accepted, 'confirmation_receipt': str(rp),
-                    'stale': False})
-    if scope['kind'] != 'full':
-        df = doc.get('derived_from') if isinstance(doc.get('derived_from'), dict) else {}
-        if df.get('revision') is not None:
-            crecord['parent_full_revision'] = df.get('revision')
-    write_record(output_dir, 'confirmed', sha, scope, crecord)
+    write_confirmed_index(receipt, rp)
     if scope['kind'] == 'full':
         write_latest(output_dir, doc)
     return receipt

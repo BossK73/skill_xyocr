@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>xyocr 1.2.3 · 行为流程图谱</title>
+<title>xyocr 1.2.4 · 行为流程图谱</title>
 <style>
 :root{
   --bg:#ecf1f8; --paper:#fff; --ink:#152238; --muted:#5b6c82; --line:#d4deed;
@@ -184,9 +184,9 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
     <div><span class="eyebrow">SKILL-XYOCR · BEHAVIOR ATLAS</span></div>
     <div class="hero-actions"><button class="hero-btn" type="button" data-act="print">打印 / 存为 PDF</button></div>
   </div>
-  <h1>xyocr 1.2.3<br><span class="dim">行为流程图谱</span></h1>
+  <h1>xyocr 1.2.4<br><span class="dim">行为流程图谱</span></h1>
   <p class="lede">从第一次缓存快查，到 OCR 与 Viewimage 竞速、读数裁决、复核更正、用户确认、AutoCAD 预检与画线，把整个技能的运行过程、条件分支、兜底退路和硬门禁放进同一张可放大的审计地图。</p>
-  <div class="hero-meta"><span>版本 1.2.3</span><span>代码快照 2026-12-26</span><span>12 张图</span><span>7 个硬门</span><span>8 条源码核对</span><span>离线可打开 · 无外部依赖</span></div>
+  <div class="hero-meta"><span>版本 1.2.4</span><span>代码快照 2026-12-26</span><span>12 张图</span><span>7 个硬门</span><span>8 条源码核对</span><span>离线可打开 · 无外部依赖</span></div>
   <div class="legend"><span class="legend-item"><i class="lg-swatch lg-start"></i>开始 / 出口</span>
 <span class="legend-item"><i class="lg-swatch "></i>处理 / 状态</span>
 <span class="legend-item"><i class="lg-swatch lg-ok"></i>成功 / 可继续</span>
@@ -222,7 +222,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <div class="toc-group">数据</div>
 <a href="#storage"><b>12</b><span>缓存 / scope / 修订</span></a>
 <div class="toc-group">对照</div>
-<a class="notenav" href="#audit-notes"><b>!</b><span>源码核验提示 · 8 条</span></a>
+<a class="notenav" href="#audit-notes"><b>!</b><span>1.2.4 核验结论 · 8 条</span></a>
 </nav>
     <div class="side-tip">图内可横向滚动。<strong>＋ / −</strong> 缩放，<strong>适应</strong> 回全览，<strong>大图</strong> 固定满屏，<strong>SVG / PNG</strong> 可下载。搜索会在说明文字、要点和表格里高亮。</div>
     <a class="toc-foot" href="#top">↑ 返回页首</a>
@@ -2129,7 +2129,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 </section>
 <section class="chapter" id="draw">
   <div class="sec-head"><span class="sec-num">08</span><div><div class="kicker">交付</div><h2>确认后的绘图门禁：draw_dwg.py 的全部前置与后处理</h2></div></div>
-  <p class="lead">draw_dwg 先核对 AutoCAD、预检、current token / 预授权；通过后先写确认回执再绘。失败会清理未成功的输出；FILEDIA 两次恢复失败是唯一“文件已写但 ok:false”的尾态。</p>
+  <p class="lead">draw_dwg 先核对 AutoCAD、预检、current token / 预授权，再校验 --parcel / --order / 分组与资产；全部通过后才写确认回执（同 revision+token 幂等）并绘图。失败会清理未成功的输出；FILEDIA 两次恢复失败是唯一“文件已写但 ok:false”的尾态（artifacts_written:true）。</p>
   <div class="diagram-card" data-diagram="draw">
     <div class="diagram-bar"><span class="diagram-label">图 08 · 矢量流程图 · 可用下方按钮缩放 / 导出</span><div class="controls">
       <button class="btn" type="button" data-act="zoom-out" aria-label="缩小">−</button><span class="zoom-readout" aria-live="polite">100%</span><button class="btn" type="button" data-act="zoom-in" aria-label="放大">＋</button>
@@ -2247,9 +2247,9 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <g id="draw-node9" class="node">
 <title>d_record</title>
 <path fill="#ffefef" stroke="#c2413a" stroke-width="2" d="M2026.04,-791.6C2026.04,-791.6 1329.32,-791.6 1329.32,-791.6 1323.32,-791.6 1317.32,-785.6 1317.32,-779.6 1317.32,-779.6 1317.32,-743.12 1317.32,-743.12 1317.32,-737.12 1323.32,-731.12 1329.32,-731.12 1329.32,-731.12 2026.04,-731.12 2026.04,-731.12 2032.04,-731.12 2038.04,-737.12 2038.04,-743.12 2038.04,-743.12 2038.04,-779.6 2038.04,-779.6 2038.04,-785.6 2032.04,-791.6 2026.04,-791.6"/>
-<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-772.16" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">draw_dwg 内部调用 confirm_result → 写确认回执 + confirmed 索引</text>
-<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-757.76" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">预授权仅在 preauthorize_ready=true ∧ 无任何未决 issue ∧ sha/scope/revision/token/receipt 全匹配时有效</text>
-<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-743.36" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">注意：这一步在 &#45;&#45;parcel / &#45;&#45;order / 分组 / 资产检查之前</text>
+<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-772.16" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">1.2.4：先校验 --parcel / --order / 分组 / 资产 → 全过后才 confirm_result</text>
+<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-757.76" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">写确认回执 + confirmed 索引（同 revision+token 幂等：原回执 / 原 confirmed_at）</text>
+<text xml:space="preserve" text-anchor="middle" x="1677.68" y="-743.36" font-family="Microsoft YaHei" font-size="12.00" fill="#7f1d1d">预授权须 preauthorize_ready=true ∧ 无未决 issue ∧ sha/scope/revision/token/receipt 全匹配</text>
 </g>
 <!-- d_auth&#45;&gt;d_record -->
 <g id="draw-edge8" class="edge">
@@ -2276,7 +2276,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <path fill="#fff1f1" stroke="#c53030" stroke-width="1.5" d="M1787.8,-633.52C1787.8,-633.52 1511.56,-633.52 1511.56,-633.52 1505.56,-633.52 1499.56,-627.52 1499.56,-621.52 1499.56,-621.52 1499.56,-585.04 1499.56,-585.04 1499.56,-579.04 1505.56,-573.04 1511.56,-573.04 1511.56,-573.04 1787.8,-573.04 1787.8,-573.04 1793.8,-573.04 1799.8,-579.04 1799.8,-585.04 1799.8,-585.04 1799.8,-621.52 1799.8,-621.52 1799.8,-627.52 1793.8,-633.52 1787.8,-633.52"/>
 <text xml:space="preserve" text-anchor="middle" x="1649.68" y="-614.08" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">&#45;&#45;parcel 匹配 0 或多块 / 与 &#45;&#45;order 无交集</text>
 <text xml:space="preserve" text-anchor="middle" x="1649.68" y="-599.68" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">&#45;&#45;order 非整数或含不存在 order → ok:false</text>
-<text xml:space="preserve" text-anchor="middle" x="1649.68" y="-585.28" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">（确认回执已在此前写入）</text>
+<text xml:space="preserve" text-anchor="middle" x="1649.68" y="-585.28" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">（1.2.4：校验未过 → 不写确认回执）</text>
 </g>
 <!-- d_filter&#45;&gt;d_filterfail -->
 <g id="draw-edge10" class="edge">
@@ -2290,7 +2290,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <title>d_groups</title>
 <path fill="#eef4ff" stroke="#4f6fb0" stroke-width="1.4" d="M2352.56,-633.52C2352.56,-633.52 1830.8,-633.52 1830.8,-633.52 1824.8,-633.52 1818.8,-627.52 1818.8,-621.52 1818.8,-621.52 1818.8,-585.04 1818.8,-585.04 1818.8,-579.04 1824.8,-573.04 1830.8,-573.04 1830.8,-573.04 2352.56,-573.04 2352.56,-573.04 2358.56,-573.04 2364.56,-579.04 2364.56,-585.04 2364.56,-585.04 2364.56,-621.52 2364.56,-621.52 2364.56,-627.52 2358.56,-633.52 2352.56,-633.52"/>
 <text xml:space="preserve" text-anchor="middle" x="2091.68" y="-614.08" font-family="Microsoft YaHei" font-size="12.00" fill="#17213a">build_groups：按 parcel.point_orders 分宗地；否则所有 points 按 order 合成一组</text>
-<text xml:space="preserve" text-anchor="middle" x="2091.68" y="-599.68" font-family="Microsoft YaHei" font-size="12.00" fill="#17213a">每组先要求 ≥3；再去重：相邻重复 + 跨页后缀重叠 + 首尾闭合</text>
+<text xml:space="preserve" text-anchor="middle" x="2091.68" y="-599.68" font-family="Microsoft YaHei" font-size="12.00" fill="#17213a">每组≥3 → 去重（相邻＋跨页后缀＋首尾）→ 资产检查 → confirm_result 写回执</text>
 <text xml:space="preserve" text-anchor="middle" x="2091.68" y="-585.28" font-family="Microsoft YaHei" font-size="12.00" fill="#17213a">（build_result 只做相邻 / 尾闭合去重；draw 层另做跨页后缀去重）</text>
 </g>
 <!-- d_filter&#45;&gt;d_groups -->
@@ -2403,7 +2403,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <title>d_filediafail</title>
 <path fill="#fff1f1" stroke="#c53030" stroke-width="1.5" d="M1671.68,-53.28C1671.68,-53.28 1245.68,-53.28 1245.68,-53.28 1239.68,-53.28 1233.68,-47.28 1233.68,-41.28 1233.68,-41.28 1233.68,-19.2 1233.68,-19.2 1233.68,-13.2 1239.68,-7.2 1245.68,-7.2 1245.68,-7.2 1671.68,-7.2 1671.68,-7.2 1677.68,-7.2 1683.68,-13.2 1683.68,-19.2 1683.68,-19.2 1683.68,-41.28 1683.68,-41.28 1683.68,-47.28 1677.68,-53.28 1671.68,-53.28"/>
 <text xml:space="preserve" text-anchor="middle" x="1458.68" y="-33.84" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">result.ok=false · FILEDIA_NOT_RESTORED</text>
-<text xml:space="preserve" text-anchor="middle" x="1458.68" y="-19.44" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">DWG/DXF 已写入且保留（success 已置 true）；仍须提示检查 FILEDIA=1</text>
+<text xml:space="preserve" text-anchor="middle" x="1458.68" y="-19.44" font-family="Microsoft YaHei" font-size="12.00" fill="#8f1d1d">DWG/DXF 已写入且保留（artifacts_written:true）；仍须提示检查 FILEDIA=1</text>
 </g>
 <!-- d_filedia&#45;&gt;d_filediafail -->
 <g id="draw-edge20" class="edge">
@@ -2418,7 +2418,7 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 <path fill="#e7f5ec" stroke="#2f855a" stroke-width="1.5" d="M2266.68,-60.48C2266.68,-60.48 1714.68,-60.48 1714.68,-60.48 1708.68,-60.48 1702.68,-54.48 1702.68,-48.48 1702.68,-48.48 1702.68,-12 1702.68,-12 1702.68,-6 1708.68,0 1714.68,0 1714.68,0 2266.68,0 2266.68,0 2272.68,0 2278.68,-6 2278.68,-12 2278.68,-12 2278.68,-48.48 2278.68,-48.48 2278.68,-54.48 2272.68,-60.48 2266.68,-60.48"/>
 <text xml:space="preserve" text-anchor="middle" x="1990.68" y="-41.04" font-family="Microsoft YaHei" font-size="12.00" fill="#1c4532">从 temp 移到交付目录；可选 &#45;&#45;copy&#45;to；写 activity.log 成功一行</text>
 <text xml:space="preserve" text-anchor="middle" x="1990.68" y="-26.64" font-family="Microsoft YaHei" font-size="12.00" fill="#1c4532">返回 ok:true · dwg_path / dxf_path · closed:true · points_drawn</text>
-<text xml:space="preserve" text-anchor="middle" x="1990.68" y="-12.24" font-family="Microsoft YaHei" font-size="12.00" fill="#1c4532">parcels_drawn · parcel_details · xy_swapped · filedia_restored · elapsed_ms</text>
+<text xml:space="preserve" text-anchor="middle" x="1990.68" y="-12.24" font-family="Microsoft YaHei" font-size="12.00" fill="#1c4532">parcels_drawn · parcel_details · xy_swapped · filedia_restored · artifacts_written · elapsed_ms</text>
 </g>
 <!-- d_filedia&#45;&gt;d_success -->
 <g id="draw-edge21" class="edge">
@@ -2430,10 +2430,10 @@ mark.search-hit{background:#ffe774;color:#1a2330;border-radius:2px;padding:0 1px
 </g>
 </svg></div></div>
   </div>
-<div class="after"><ul class="takeaways"><li>draw_dwg 的检查顺序：load config → sync 状态（selected?）→ drawingPreflight 绑定 → 加载 points → current revision 与 token/预授权 → 内部 <code>confirm_result</code> → --parcel / --order / 分组合并 → 调 CAD → FILEDIA 恢复 → 校验产物。前两项不通过时不会走到 token 检查。</li>
-<li><strong>确认回执先于筛选校验写入：</strong>token 通过后 draw_dwg 立即写确认回执/confirmed 索引，然后才校验 --parcel 是否唯一、--order、每组≥3。因此后续筛选失败也可能已生成确认回执。draw_dwg 自身还会再调用一次 confirm_result：先单独 confirm_result.py 再 draw，会有两份回执。</li>
+<div class="after"><ul class="takeaways"><li>draw_dwg 的检查顺序（1.2.4）：load config → sync 状态（selected?）→ drawingPreflight 绑定 → 加载 points → current revision 与 token/预授权 → --parcel / --order / 分组 / 资产校验 → <code>confirm_result</code> 写确认回执 → 调 CAD → FILEDIA 恢复 → 校验产物。前两项不通过时不会走到 token 检查。</li>
+<li><strong>1.2.4 确认回执后置：</strong> --parcel 唯一性、--order、每组≥3、去重与资产检查都通过后才写确认回执 / confirmed 索引，校验失败不留新回执。同一 current revision+token 重复 <code>confirm_result</code> 幂等：返回原回执、原 confirmed_at，不多写一份（先 confirm_result.py 再 draw 只有一份）。</li>
 <li>每组去重：相邻重复 + 跨页后缀重叠 + 首尾闭合（<code>build_result</code> 只做同宗地相邻与首尾去重，跨页重叠是 draw 层另做）；去重后必须还有 ≥3 点。默认 swapXY=true 时 CAD X=表 Y、CAD Y=表 X；默认交付到会话目录。</li>
-<li><strong>失败清理的例外：</strong>普通失败 finally 删除未成功的 DWG/DXF；但 FILEDIA 两次恢复都失败时，DWG/DXF 已写出且保留，返回 <code>ok:false · FILEDIA_NOT_RESTORED</code>。draw_dwg 不写 CSV——CSV 要另调 export_coords.py。</li></ul><div class="callout"><strong>预授权判定：</strong><code>preauthorization_allows(doc)</code> 需要 <code>preauthorize_ready=true</code>、回执 schema 正确、sha / scope / revision / review_token / receipt 全匹配，并且 <code>open_issues(doc)</code> 为空。即使预授权存在，也仍要求该文档是 current revision。没有 AutoCAD 或预检未过只让 draw 失败，OCR / 复核 / CSV 继续可用。</div></div>
+<li><strong>失败清理的例外：</strong>普通失败 finally 删除未成功的 DWG/DXF；但 FILEDIA 两次恢复都失败时，DWG/DXF 已写出且保留，返回 <code>ok:false · FILEDIA_NOT_RESTORED</code>（<code>artifacts_written:true</code>、<code>dwg_path</code>/<code>dxf_path</code>）。draw_dwg 不写 CSV——CSV 要另调 export_coords.py。</li></ul><div class="callout"><strong>预授权判定：</strong><code>preauthorization_allows(doc)</code> 需要 <code>preauthorize_ready=true</code>、回执 schema 正确、sha / scope / revision / review_token / receipt 全匹配，并且 <code>open_issues(doc)</code> 为空。即使预授权存在，也仍要求该文档是 current revision。没有 AutoCAD 或预检未过只让 draw 失败，OCR / 复核 / CSV 继续可用。</div></div>
 <div class="sources"><b>源码锚点</b><span class="src-chip">docs/SKILL.md §5–§6（L145–L161）</span><span class="src-chip">scripts/draw_dwg.py · main() L197–L420</span><span class="src-chip">scripts/result_store.py · confirm_result / preauthorization_allows</span><span class="src-chip">scripts/service_ctl.py · restore_filedia</span></div>
 </section>
 <section class="chapter" id="export">
@@ -3193,19 +3193,21 @@ logs/
 <div class="sources"><b>源码锚点</b><span class="src-chip">docs/SKILL.md §7（L163–L169）</span><span class="src-chip">scripts/result_store.py · lookup / confirm_result / preauthorization_allows / derivation_still_current</span><span class="src-chip">scripts/ocr_contract.py · READING_SCHEMA_VERSION</span><span class="src-chip">scripts/artifact_store.py · review_token / audit_log</span></div>
 </section>
 <section class="chapter audit" id="audit-notes">
-  <div class="sec-head"><span class="sec-num">核验</span><div><div class="kicker">CODE CROSS-CHECK</div><h2>对照源码：8 个值得确认的当前行为细节</h2></div></div>
-  <p class="lead">这里不是缺陷清单，而是把“按当前代码确实会发生、但与直觉或文案可能不一致”的行为单独摊开，方便你逐条对照预期。图中所有分支都以当前工作区源码为准；本文档不改技能行为。</p>
-  <div class="audit-list"><article class="note-card"><div class="note-top"><span class="note-tag">文案落差</span><h3>01 · §0c 的“若命中 → §4”在 --skip-cache-lookup 下走不到</h3></div><p>SKILL.md 第 47 行写 <code>prepare … --show-review --skip-cache-lookup …</code> 后“若命中→§4+后台补装”。但 <code>cmd_prepare</code> 只有 <code>not args.skip_cache_lookup</code> 才调 <code>lookup</code>，<code>main</code> 也只有 <code>out.cache_hit</code> 才打印复核表。也就是说这条调用只能得到 job JSON（或错误），不能直接返回缓存表。本图按代码路径画。</p><div class="note-src">docs/SKILL.md:47 · scripts/ocr_job.py:249–260、1296–1298</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">编排契约</span><h3>02 · --vision-first 只是返回 JSON 的一个标记，脚本不会自己“vision-first”</h3></div><p><code>ocr_job.main</code> 在未命中时给 out 加 <code>vision_first=true</code>；它不创建代理、不启动 OCR、也不改 state。真正确保不 run / wait-trusted、直接建 Viewimage 并 race_wait 的是 SKILL §0c / §1A 的编排指示。若换用不遵守该指示的调用方，标记本身不产生行为。</p><div class="note-src">scripts/ocr_job.py:1296–1302 · docs/SKILL.md:47</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">预授权</span><h3>03 · record_preauthorization 不检查未决 issue，但 preauthorization_allows 会</h3></div><p><code>record_preauthorization</code> 只验证 input_sha256 和 current revision，然后写 preauthorize_ready=true / 回执。即使 doc 有未决 warning 或 blocking，它也能写成功；<code>preauthorization_allows</code> 随后会检查 <code>open_issues(doc)</code> 为空，draw 不会因此免确认。因此“有预授权回执”不等于“当前可免确认”。</p><div class="note-src">scripts/result_store.py:282–313、234–279</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">副作用</span><h3>04 · draw_dwg 先写确认回执，再校验 --parcel / --order / 分组；并且内部还会再确认一次</h3></div><p><code>draw_dwg</code> 在 token / current 通过后马上调 <code>confirm_result</code>，之后才做 --parcel 唯一匹配、--order 与 ≥3 点分组等校验；这些后续失败仍会留下 confirmation 回执并更新 confirmed 索引（再次尝试时同一 token 仍可用）。另外若已单独运行 <code>confirm_result.py</code>，draw 内部还会再写一份回执；<code>doc.confirmation.confirmed_at</code> 会更新。</p><div class="note-src">scripts/draw_dwg.py:249–278 · scripts/result_store.py:182–228</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">文件尾态</span><h3>05 · FILEDIA 两次恢复都失败：返回 ok:false，但 DWG/DXF 已保留</h3></div><p>draw_dwg 在检查 FILEDIA 前已设 success=true，finally 仅在 <code>!success</code> 时删除产物。恢复失败时它在第 372–384 行把 result.ok 改为 false 并返回 <code>FILEDIA_NOT_RESTORED</code>，DWG/DXF 却仍在交付目录。SKILL 的“不会报成功”满足，但如果你预期“失败就绝不落盘”，这个尾态值得对照。</p><div class="note-src">scripts/draw_dwg.py:372–384、402–408</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">旁路</span><h3>06 · export_coords 完全不看 current revision 和确认回执</h3></div><p><code>export_coords.py</code> 直接读传进来的任意 result JSON；没有 <code>is_current_revision</code>、没有 token 或确认查询，<code>--parcel</code> 只在内存中 select_subset，也不注册新 scope。因此旧 revision、stale 或未确认的 JSON 仍可导出 CSV/XLSX。SKILL 只说 CSV 不需要 confirm_result；“旧修订也能导出”是否预期需要你判断。</p><div class="note-src">scripts/export_coords.py:58–100 · docs/SKILL.md:154</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">缓存范围</span><h3>07 · --skip-cache-lookup 只跳过 result lookup；by_key / evidence 仍会复用</h3></div><p>快查 miss 后给 prepare 加 <code>--skip-cache-lookup</code>，只跳过 <code>result_store.lookup</code>。之后仍可能命中 by_key（queued 无 pid、live worker 或 evidence_ready 且 evidence_cached_ok）或直接复用 evidence 文件，返回 job JSON 而不是缓存表。<code>--force</code> 跳过结果缓存和旧的 evidence/by_key，但只要旧 worker 仍有 live pid，也会返回旧 job、绝不重复启动。</p><div class="note-src">scripts/ocr_job.py:249–326 · scripts/ocr_job.py:264–280</div></article>
-<article class="note-card"><div class="note-top"><span class="note-tag">触发条件</span><h3>08 · “模型被删”不一定走 §0c：flags 全 true 时走 §1A prepare → ocr_ready:false 缺依赖快路</h3></div><p>快查只回 <code>config_exists / pythonExeExists / hostProbeDone</code>；<code>hostProbeDone</code> 不会因为 models / 依赖被删变成 false。所以只有 config / pythonExe / hostProbe 标志不全时才进图 03 的 BootstrapOnly；只有模型/依赖缺失、三标志仍全 true 的情况，先按 §1A 做 prepare，得到 ocr_ready:false 后再按图 02 的缺依赖快路建 Viewimage + 后台补装。</p><div class="note-src">scripts/ocr_job.py:187–219、1298–1307 · docs/SKILL.md:43、49</div></article></div>
-  <div class="callout"><strong>口径：</strong>依据当前工作区 1.2.3 的 <code>docs/SKILL.md</code>、<code>docs/DEPLOYMENT.md</code>、<code>scripts/</code> 实现与回归测试；日期 2026-12-26。若文案与可执行代码不同，本页按代码路径画并在上面收录。没有运行新的实机 AutoCAD / OCR / WorkBuddy 会话，这是静态行为图。</div>
+  <div class="sec-head"><span class="sec-num">核验</span><div><div class="kicker">1.2.4 CODE CROSS-CHECK</div><h2>1.2.3 的 8 条待确认行为：1.2.4 的原因、判断与处理</h2></div></div>
+  <p class="lead">这是 1.2.4 对 1.2.3 可视化文末 8 条“值得确认的当前行为细节”的逐条复核：先定位原因，再判断是否值得改；已改的写明 1.2.4 的实际步骤，不打算改的写明保留理由。本页依据当前工作区 1.2.4 的源码与回归测试。</p>
+  <div class="audit-list">
+<article class="note-card"><div class="note-top"><span class="note-tag">已改 · 文案</span><h3>01 · §0c 的“若命中 → §4”死分支已删：--skip-cache-lookup 不会 lookup</h3></div><p><b>原因：</b>1.2.3 末轮给 §0c 的 prepare 加了 <code>--skip-cache-lookup</code>，但同段文案仍保留旧句“若命中→§4+后台补装”。<code>cmd_prepare</code> 只有 <code>not args.force and not args.skip_cache_lookup</code> 才调 <code>lookup()</code>；<code>main</code> 只有 <code>out.cache_hit</code> 才打印复核表。因此这条调用只能得到 job JSON，不会返回缓存表。</p><p><b>判断：</b>值得改——纯文案漂移，会让主代理等一个不会出现的命中表。</p><p><b>1.2.4：</b>§0c 第 2 步改成“直接得到 <code>vision_first:true</code> 的 job JSON”，并写明这个调用不会返回命中表；同时补上它只跳 result lookup 的边界。回归在 <code>test_ocr_job_protocol.py</code> 锁定旧句消失 + 新契约词存在；<code>ocr_job.py</code> 行为未改。</p><div class="note-src">docs/SKILL.md:47、60 · scripts/ocr_job.py:249–260、1291–1298 · scripts/test_ocr_job_protocol.py</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">保留 · 编排契约</span><h3>02 · --vision-first 仍是返回 JSON 的标记：脚本不创建子代理</h3></div><p><b>原因：</b><code>ocr_job.main</code> 在未命中时给 out 加 <code>vision_first=true</code>；它不创建子代理、不启动 OCR、也不写 state。真正保证不 run / wait-trusted、直接建 Viewimage 并 race_wait 的是 SKILL §0c / §1A 的主代理编排。</p><p><b>判断：</b>不值得改。子代理调度属于宿主编排层，脚本不能替代；这个标记就是给定调用方的约定。</p><p><b>1.2.4：</b>保留行为，仅在 SKILL 明确“<code>--vision-first</code> 只回这个标记，不创建子代理、不启动 OCR”；契约测试锁定这句话。</p><div class="note-src">scripts/ocr_job.py:1296–1302 · docs/SKILL.md:47</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">保留 · 预授权</span><h3>03 · record_preauthorization 记授权，preauthorization_allows 判免确认：分工不变</h3></div><p><b>原因：</b><code>record_preauthorization</code> 只验 input_sha256、current revision 后写 <code>preauthorize_ready=true</code> 与回执；<code>preauthorization_allows</code> 另外要求 <code>open_issues(doc)</code> 为空，且 sha / scope / revision / token / receipt 全匹配。因此有未决 warning/blocking 时“有回执”不等于“当前可免确认”。</p><p><b>判断：</b>不改 record 去拒绝未决 issue：用户原话授权即使本轮有存疑也须留审计，有 issue 仍逐条确认；是否豁免只由 allows 判定。</p><p><b>1.2.4：</b>行为与 SKILL 不变；现有 <code>test_reading_workflow.py</code> 断言未决 issue（含 warning）时 allows=false。</p><div class="note-src">scripts/result_store.py:254–320</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">已改 · 副作用</span><h3>04 · 确认回执后置到筛选 / 分组 / 资产校验之后，并对同一 token 幂等</h3></div><p><b>原因：</b>1.2.3 的 <code>draw_dwg</code> 在 token/current 通过后立刻 <code>confirm_result</code>，之后才 <code>--parcel</code> 匹配、<code>--order</code>、<code>build_groups</code> 与资产检查；这些后续失败也会留下 confirmation 回执并更新 confirmed 索引。若已先跑 <code>confirm_result.py</code>，draw 内会再写一份回执并改 <code>confirmed_at</code>。</p><p><b>判断：</b>值得改：有副作用的确认写入应放在请求/结果校验之后；同一确认应可重入幂等。</p><p><b>1.2.4：</b>① <code>draw_dwg.py</code> 把 confirm_result 调用移到 --parcel 唯一性、--order、分组（≥3、去重）与资产存在检查之后，校验失败 ok:false 且不留新回执/索引；② <code>result_store.confirm_result</code> 对同一 current revision+review_token 幂等：若 <code>doc.confirmation</code> 与回执文件一致，返回原回执和原 confirmed_at（只刷新 confirmed 索引），不新增 receipt 文件；③ SKILL §5 同步；④ 新增 <code>test_draw_confirmation_contract.py</code> 锁定。</p><div class="note-src">scripts/draw_dwg.py:249–290 · scripts/result_store.py:200–248 · scripts/test_draw_confirmation_contract.py</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">已改 · 文件尾态</span><h3>05 · FILEDIA 两次恢复仍失败：ok:false 保留文件，新增 artifacts_written:true</h3></div><p><b>原因：</b>产物从 temp 移到交付目录后 <code>success=true</code>，finally 只在 <code>not success</code> 时删除；随后 <code>filedia_restored:false</code> 把 ok 改为 false 并返回 <code>FILEDIA_NOT_RESTORED</code>。文件已写出且有效，是唯一“文件已写但 ok:false”的尾态。</p><p><b>判断：</b>不删文件（用户已得到的结果不应因 AutoCAD 设置失败而丢）；值得改进的是把“文件已在”机器可读化，并在 SKILL 给出执行动作。</p><p><b>1.2.4：</b>result 增加 <code>artifacts_written:true</code>（成功结果也有），保留 <code>dwg_path</code>/<code>dxf_path</code>、<code>ok:false</code> 与退出码 1；SKILL §5 写明告知用户文件已生成，并请其先检查 AutoCAD 的 FILEDIA 已回到 1。新增测试覆盖。</p><div class="note-src">scripts/draw_dwg.py:374–390 · docs/SKILL.md:152 · scripts/test_draw_confirmation_contract.py</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">保留 · 旁路</span><h3>06 · export_coords 不设确认门：只读导出旁路原样保留</h3></div><p><b>原因：</b><code>export_coords.py</code> 直接读取传入的任意 result JSON：不调用 <code>is_current_revision</code>，也不看确认回执；<code>--parcel</code> 只做内存 <code>select_subset</code>，不注册新 scope。</p><p><b>判断：</b>不改硬门。SKILL 明确 CSV 导出不需要先 confirm_result；导出是只读数据转换，不能替代绘图确认；用户也可能要导出旧快照。</p><p><b>1.2.4：</b>行为不变，只在 SKILL §5 注明它是只读旁路、不校验 current/确认、通常传当前 <code>saved_to</code>。</p><div class="note-src">scripts/export_coords.py:42–102 · docs/SKILL.md:154</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">保留 · 缓存边界</span><h3>07 · --skip-cache-lookup 只跳过 result lookup；by_key / evidence 复用照旧</h3></div><p><b>原因：</b><code>cmd_prepare</code> 的 skip 标记只包住 <code>result_store.lookup</code> 的调用；by_key 记录（queued 无 pid、live worker、evidence_ready + evidence_cached_ok）与 evidence 文件路径不看这个标记；<code>--force</code> 跳过结果缓存，但 live pid 的旧 worker 分支先 return（277–279），不会重复启动。</p><p><b>判断：</b>不改。复用 job/evidence 不是结果缓存；重跑存活 worker 会双跑。</p><p><b>1.2.4：</b>SKILL §1A/§0c 写明 <code>--skip-cache-lookup</code> 只跳 result lookup（输出仍是 job JSON），<code>--force</code> 不打断存活旧 worker；<code>ocr_job.py</code> 行为未改。</p><div class="note-src">scripts/ocr_job.py:249–326 · docs/SKILL.md:60、62</div></article>
+<article class="note-card"><div class="note-top"><span class="note-tag">保留 · 触发条件</span><h3>08 · 模型被删但三标志全 true：先 §1A prepare → ocr_ready:false → §0c 缺依赖快路</h3></div><p><b>原因：</b><code>cmd_lookup</code> 只回 <code>config_exists / pythonExeExists / hostProbeDone</code>；<code>hostProbeDone</code> 不会因为 models / 依赖被删变成 false。所以三个标志全 true 时先按 §1A 做 prepare，<code>probe_readiness</code> 给出 <code>ocr_ready:false</code>（带 missing_models / missing_modules），之后才走 §0c 的缺依赖快路（不启动 OCR、建 Viewimage、后台完整补装）。</p><p><b>判断：</b>不改逻辑；正确路径已存在，只把 SKILL 的分流措辞指清楚。</p><p><b>1.2.4：</b>SKILL §0 的 miss 分支写明：<code>ocr_ready:false</code> 是“已初始化但缺依赖”，走 §0c 最后一条快路、不跑 BootstrapOnly。</p><div class="note-src">scripts/ocr_job.py:187–219、1298–1307 · docs/SKILL.md:43、49</div></article>
+  </div>
+  <div class="callout"><strong>1.2.4 结论：</strong>8 条里 01（文案）、04（确认回执后置并幂等）、05（FILEDIA 尾态加 artifacts_written）值得改并已实施；02、03、06、07、08 是设计边界，保留并补清文档。依据当前工作区 1.2.4 的 <code>docs/SKILL.md</code>、<code>scripts/</code> 实现与回归测试；日期 2026-12-26。没有运行新的实机 AutoCAD / OCR / WorkBuddy 会话，这是静态行为图。</div>
 </section>
-<div class="footer">xyocr 1.2.3 行为流程图谱 · 只读审计资料 · 12 张可缩放 SVG · 7 个硬门 · 8 条源码核验提示</div>
+<div class="footer">xyocr 1.2.4 行为流程图谱 · 只读审计资料 · 12 张可缩放 SVG · 7 个硬门 · 8 条源码核验结论</div>
 </main>
 </div>
 <script>

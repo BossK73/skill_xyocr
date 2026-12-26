@@ -31,10 +31,10 @@ def frontmatter(text: str) -> dict[str, str]:
 def main() -> int:
     text = SKILL.read_text(encoding='utf-8')
     fm = frontmatter(text)
-    assert fm.get('version') == '1.2.3', fm.get('version')
-    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.3'
+    assert fm.get('version') == '1.2.4', fm.get('version')
+    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.4'
     for key in ('description', 'description_zh', 'description_en'):
-        assert '1.2.3' in fm.get(key, ''), key + ' is not updated for 1.2.3'
+        assert '1.2.4' in fm.get(key, ''), key + ' is not updated for 1.2.4'
 
     # Whitespace/emphasis-insensitive: these fragments are from the 1.2.1
     # wording that triggered WorkBuddy's classifier and must not return.
@@ -50,7 +50,7 @@ def main() -> int:
                    '原表自带的面积/亩等文字不算禁用词', 'CSV 导出不需要先'):
         assert phrase in text, 'missing silent/no-log contract: ' + phrase
 
-    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; version metadata is 1.2.3')
+    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; version metadata is 1.2.4')
     return 0
 
 

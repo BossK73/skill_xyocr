@@ -2,10 +2,10 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.3 版优化了命中识别缓存时的运行逻辑。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.3 版优化了命中识别缓存时的运行逻辑。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.3 optimizes the workflow when a recognition cache hit occurs.
-version: 1.2.3
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.4 版修正绘图确认回执的写入时机，并明确 FILEDIA 恢复失败时的交付状态。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.4 版修正绘图确认回执的写入时机，并明确 FILEDIA 恢复失败时的交付状态。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.4 fixes the timing of the drawing confirmation receipt and clarifies delivery state when FILEDIA cannot be restored.
+version: 1.2.4
 author: 李靖康
 allowed-tools: Bash, Read, Agent, TaskStop, ViewImage, PowerShell
 examples_zh:
@@ -18,7 +18,7 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.3
+# xyocr 1.2.4
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
@@ -40,11 +40,11 @@ WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具*
 WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（常见安装根、注册表、进程路径、PATH，不递归扫盘），**不写死路径**；两者只用标准库跑 `ocr_job.py lookup`，不需要 venv。自定义 SkillDir 也用实际 `<skill>` 的 `<cfg>`：无 config 时按 `<SkillDir 上级>\.xyocr-data\objects` 推缓存目录；若用 `-RuntimeDataDir` 另指，给快查加 `--output-dir "<RuntimeDataDir>\objects"`（PowerShell 兜底用 `-OutputDir`；有 config 时优先用它的 outputDir）。结果缓存只看源文件 `input_sha256` + 请求 scope：同一完整结果生成后，OCR 引擎/模型/DPI/调优参数变化都不再让它失效，直接拿给用户确认；结果 `schema` 仍须可被当前版本读取，用户确认门不变。
 
 - **第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。
-- **快查未命中**（返回 `cache_hit:false`）：`config_exists:true`、`pythonExeExists:true`、`hostProbeDone:true` 全满足→按 §1 A 用 `<py>` 跑 `prepare --show-review --skip-cache-lookup`（**刚已查过 miss，不再重复 lookup**；未命中→看 `ocr_ready`：`true` 走 B，`false` 走 §0c）。否则属于首次/损坏：先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建任务清单，再走下面 §0c 的 2–3 步。`hostProbeDone` 已包含在快查 JSON 中，**不要为此读 config.json**。
+- **快查未命中**（返回 `cache_hit:false`）：`config_exists:true`、`pythonExeExists:true`、`hostProbeDone:true` 全满足→按 §1 A 用 `<py>` 跑 `prepare --show-review --skip-cache-lookup`（**刚已查过 miss，不再重复 lookup**；未命中→看 `ocr_ready`：`true` 走 B，`false` 是已初始化但缺依赖，走 §0c 最后一条快路、**不跑 BootstrapOnly**）。否则属于首次/损坏：先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建任务清单，再走下面 §0c 的 2–3 步。`hostProbeDone` 已包含在快查 JSON 中，**不要为此读 config.json**。
 - **只有快查报 `workbuddy_python_not_found`** 才用 PowerShell 兜底：用 WorkBuddy PowerShell 工具执行 `& "<skill>\scripts\wb_cache_lookup.ps1" -Path "<文件>" [-Page "<...>"] -Config "<cfg>" -ShowReview`。命中返回 JSON `cache_hit:true` + `review_path` + `env_ready`（及 `ocr_ready`/`missing_*`），用 Bash `cat "<review_path>"` 读原表（**不要拿 PowerShell 的文本当表**：工具会吞空行；内部是 `lookup --show-review --review-out`）。若 `env_ready:false`，同样立即用 PowerShell 工具按 §0c 第 3 步后台补装后再按 §4 回表；未命中照上一条分流。
 - 不预判 `visionCapable`；按第 1 节，OCR 第一遍自检不可信就立即并行启动子代理（不是固定倒计时）。AutoCAD 状态由入口 `sync_accoreconsole` 核对，不阻塞识别。
 - **§0c 首次/损坏（快查未命中后）**：
-  2. 未命中：用 **PowerShell 工具**同步跑 `& "<skill>\scripts\install_skill.ps1" -SkillDir "<skill>" -BootstrapOnly`（若原来用过自定义 `-InstallRoot`/`-VenvDir`/`-ModelDir`/`-RuntimeDataDir` 则带原参数；**install_skill.ps1 没有 `-Config` 参数**）。它建 venv Python、复制发行文件、写 config、只装锁定的 Pillow/pypdfium2 渲染依赖。随后用 `<py>` 跑 `prepare "<文件>" ... --show-review --skip-cache-lookup --skip-accore-sync --vision-first --config "<cfg>"`。若命中→§4+后台补装；否则得到 `vision_first:true` 的 job JSON（含 `agent_name`/`request_path`/`reading_path`）→**不启动 `run`/`wait-trusted`**：立即按 §2 固定模板创建 Viewimage 子代理，再 `race_wait.py --job <job_id> --timeout-ms ... --config "<cfg>"` 按 §2 处理（`vision_ready`→`reading_submit --reading ... --show-review`；`both_untrusted`/`vision_unavailable`→§2 主代理复核；`timeout` 不是许可）。同时执行第 3 步。
+  2. 未命中：用 **PowerShell 工具**同步跑 `& "<skill>\scripts\install_skill.ps1" -SkillDir "<skill>" -BootstrapOnly`（若原来用过自定义 `-InstallRoot`/`-VenvDir`/`-ModelDir`/`-RuntimeDataDir` 则带原参数；**install_skill.ps1 没有 `-Config` 参数**）。它建 venv Python、复制发行文件、写 config、只装锁定的 Pillow/pypdfium2 渲染依赖。随后用 `<py>` 跑 `prepare "<文件>" ... --show-review --skip-cache-lookup --skip-accore-sync --vision-first --config "<cfg>"`。这个 `--skip-cache-lookup` 调用不会返回命中表（结果缓存已在快查时 miss 过），直接得到 `vision_first:true` 的 job JSON（含 `agent_name`/`request_path`/`reading_path`）→**不启动 `run`/`wait-trusted`**：立即按 §2 固定模板创建 Viewimage 子代理，再 `race_wait.py --job <job_id> --timeout-ms ... --config "<cfg>"` 按 §2 处理（`vision_ready`→`reading_submit --reading ... --show-review`；`both_untrusted`/`vision_unavailable`→§2 主代理复核；`timeout` 不是许可）。`--vision-first` 只回这个标记，不创建子代理、不启动 OCR；真正照本节编排执行。同时执行第 3 步。
   3. **后台补装**：用 **PowerShell 工具**的 `run_in_background:true` 跑 `& "<skill>\scripts\install_skill.ps1" -SkillDir "<skill>"`（不带 `-BootstrapOnly`，自定义路径带原参数），补依赖、模型、probe 和 readiness（`probe --preserve-accore`：有有效选择才保留；无有效选择/not_found 会重扫本机 AutoCAD）；记下宿主 task_id。它**不是 OCR `run`，不要按 §1 C 的 TaskOutput 阻塞等它**；收到完成 `<task-notification>` 只简报“xyocr 安装已补完”，不重发表格或再次确认。别重复启动已在跑的补装。
 - **已初始化但 `prepare` miss 且 `ocr_ready:false`**（依赖/模型被手动删）：不按 B 启动 OCR；直接用返回的 `request_path`/`agent_name` 按 §2 建 Viewimage 子代理并 `race_wait`，同时按上面第 3 步在后台跑完整 `install_skill.ps1` 修复。
 - 用户本轮明确 `--force` 重识别时：给快查 `--force` 或 `prepare --force` 跳过缓存。
@@ -57,9 +57,9 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 "<py>" "<skill>/scripts/ocr_job.py" prepare "<文件路径>" [--page <1-based页/范围>] [--force] --show-review --config "<cfg>"
 ```
 
-- 本步 Bash 的 `description` 写“先查识别缓存（命中直接回表）”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“准备页图并创建识别任务（缓存已查过）”；不得第二次查询同一文件的缓存。**
+- 本步 Bash 的 `description` 写“先查识别缓存（命中直接回表）”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“准备页图并创建识别任务（缓存已查过）”；不得第二次查询同一文件的缓存。** `--skip-cache-lookup` 只跳过 result lookup；by_key / evidence 复用仍会发生，所以输出仍是 job JSON，不是表格。
 - 输出以 `## 识别结果` 开头（含 `REVIEW_TOKEN=`）：结果缓存已命中；它就是 `review_result.py` 同款的完整表格。直接按 §4 展示确认——不调 `review_result.py`，不进入 B，不渲染页图、不启动 vision/OCR/子代理，也不再 `prepare`。本轮仍须确认。
-- 否则是未命中的 job JSON（含 `job_id`）：`ocr_ready:true`（或省略）按 B 继续；`ocr_ready:false` 按 §0c 的缺依赖路径，**不要启动 B**。`--force` 按用户要求跳过缓存直接准备，不会返回命中表。
+- 否则是未命中的 job JSON（含 `job_id`）：`ocr_ready:true`（或省略）按 B 继续；`ocr_ready:false` 按 §0c 的缺依赖路径，**不要启动 B**。`--force` 按用户要求跳过缓存直接准备，不会返回命中表；若旧 worker 仍存活，`--force` 也返回该 job、不重复启动。
 - 未命中时，`prepare` 已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`；无需再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出不含 `agent_prompt`；Agent 的 prompt 用下面固定模板自拼。
 
 **B. 受管后台启动 OCR；用 OCR 自检事件决定是否并行启动（没有固定倒计时）**
@@ -149,9 +149,9 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 "<py>" "<skill>/scripts/export_coords.py" --input "<saved_to>" --format csv --output "<目标.csv>" --config "<cfg>"
 ```
 
-- draw 校验 token 与 current revision（或用户预授权且无未决 issue）；失败退出码 1、`ok:false`。通过后先写确认回执再绘图。FILEDIA 两次恢复失败也会 ok:false（不会报成功）。
+- draw 先校验 current revision、token/预授权，再校验 `--parcel`、`--order`、分组与绘图资产；这些都通过后才写确认回执再绘图。同一 revision/token 的重复确认返回原回执（不多写一份）。校验失败退出码 1、`ok:false`，也不写新的确认回执。FILEDIA 两次恢复失败也会 `ok:false` 且 `error` 含 `FILEDIA_NOT_RESTORED`，但 DWG/DXF 已写出并保留（`dwg_path`/`dxf_path`、`artifacts_written:true`）：向用户说明文件已生成，并请其先检查 AutoCAD 的 FILEDIA 已回到 1。
 - 默认输出到工作区 `<artifact_base>.dwg` + `.dxf`；红线闭合，图层 `arch-site`（色 1）、线型 `ACAD_ISO05W100`；`swapXY=true` 时 CAD x=表 Y、CAD y=表 X。无 AutoCAD 时 OCR/复核/CSV 正常；draw 返回 `autocad.state=not_found`。
-- 用户只说“保存 CSV”且未给路径：直接写会话工作区 `<原文件名去扩展名>.csv`（成功才 `present_files`）；CSV 导出不需要先 `confirm_result`。
+- 用户只说“保存 CSV”且未给路径：直接写会话工作区 `<原文件名去扩展名>.csv`（成功才 `present_files`）；CSV 导出不需要先 `confirm_result`。`export_coords.py` 是只读旁路：不校验 current revision 或确认回执，只转换传入 JSON（通常传当前 `<saved_to>`）；`--parcel` 只是内存子集、不注册 scope。
 
 ## 6. AutoCAD 状态
 

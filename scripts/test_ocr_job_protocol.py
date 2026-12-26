@@ -603,6 +603,10 @@ def test_prepare_show_review_cache_first(td):
         assert token in skill, 'missing cache-hit env-check contract: ' + token
     assert 'powershell.exe -NoProfile' not in skill, 'WorkBuddy rejects powershell.exe launched from Bash'
     assert 'allowed-tools:' in skill and 'PowerShell' in skill.split('allowed-tools:', 1)[1].splitlines()[0]
+    # 1.2.4: --skip-cache-lookup cannot return a cache-hit table, so the stale
+    # "若命中→§4" branch must be gone and the marker-only semantics stay explicit.
+    assert '若命中→§4' not in skill, 'stale cache-hit branch contradicts --skip-cache-lookup'
+    assert '不会返回命中表' in skill and '只回这个标记' in skill and 'by_key / evidence' in skill
     print('PASS prepare --show-review: one-call cache hit table, no render/job/OCR; miss and --force preserved')
 
 
