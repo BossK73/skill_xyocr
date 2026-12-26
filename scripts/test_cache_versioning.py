@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Regression: cache hits must match the current OCR engine/models/DPI/reading schema."""
+"""Cache contracts: OCR evidence needs the current OCR settings; a completed result reuses by source hash + scope."""
 from __future__ import annotations
 import json
 import sys
@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 from ocr_contract import PARSER_VERSION, cache_meta_matches
 from ocr_evidence import evidence_cached_ok
 from reading_submit import build_result, submit_to_outputs
@@ -37,7 +38,7 @@ def test_meta_contract():
     legacy = dict(META); legacy.pop("ocr_engine"); legacy["parser_version"] = "2026-12-22-imageocr-4"
     assert cache_meta_matches(legacy, CFG) is False
     assert cache_meta_matches({}, CFG) is False
-    print("PASS cache meta contract: old engine/model/DPI/schema variants miss")
+    print("PASS OCR evidence meta contract: old engine/model/DPI/schema variants miss")
 
 
 def test_evidence_cached_ok():
@@ -66,8 +67,13 @@ def test_result_lookup_contract():
                        {"order": 2, "point_id": "A2", "x": 0, "y": 10, "page": 0},
                        {"order": 3, "point_id": "A3", "x": 10, "y": 10, "page": 0}]}]}
         dest, doc = submit_to_outputs(reading, ev, output_dir=out)
-        # build_result source=user skips evidence_refs blocking; meta still matches
+        # build_result source=user skips evidence_refs blocking; a completed result
+        # reuses for the same source hash + scope even when OCR settings changed.
         assert result_store.lookup(out, SHA, {"kind": "full"}, CFG) is not None
+        changed = dict(CFG); changed.update({"ocrDpi": 300, "ocrEngineVersion": "0.0.0",
+                                             "ocrRecBatchSize": 8, "ocrRecModel": "old-rec"})
+        assert result_store.lookup(out, SHA, {"kind": "full"}, changed) is not None
+        assert result_store.lookup(out, SHA, {"kind": "pages", "pages": [0]}, CFG) is None
         bad = json.loads(json.dumps(doc)); bad["reading_schema_version"] = "old"; bad["artifact_base"] = "bad"
         bp = out / "bad.json"; bp.write_text(json.dumps(bad), encoding="utf-8")
         result_store.register_current(out, bad, bp)

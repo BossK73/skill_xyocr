@@ -4,7 +4,7 @@
 
 构建阶段仓库根：AGENTS.md、README.md、LICENSE、NOTICE、.gitignore、THIRD_PARTY_INVENTORY.csv、third_party_notices/、docs/、logs/、assets/、scripts/、logo/、build/；tests/ 是脚本生成的测试集（不进发行包）。logo/ 参与仓库且不被 .gitignore 排除；仅 xyocr-avatar-512.png 进入发行包。
 
-- docs/SKILL.md、docs/DEPLOYMENT.md 进包；docs/TEST.md、docs/BUILD.md、docs/MEMORY.md、docs/TASK.md 仅构建阶段。
+- docs/SKILL.md、docs/DEPLOYMENT.md 进包；docs/TEST.md、docs/BUILD.md、docs/MEMORY.md、docs/TASK_CURRENT_VERSION.md 仅构建阶段。
 - scripts/ 存放构建与运行脚本；只有白名单脚本及运行资源进包。
 - assets/ 存 empty_r2010.dwg 模板（不是绘图脚本）。BatchPolyLine.lsp 位于 scripts/。
 - logs/、build/、tests/ 不进发行包。
@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 - 资源与许可证在技能目录内：scripts/、third_party_notices/、根级许可证。
 - flat zip：根层直接 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，无外层 xyocr/。
 - 总大小 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验。
-- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.2）。
+- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.3）。
 
 ## 源 → 包映射
 
@@ -52,7 +52,7 @@ build_skill.py 只从以下来源收集：
 | xyocr-avatar-512.png | logo\xyocr-avatar-512.png |
 | scripts\config.example.json、pyproject.toml、uv.lock、.python-version、requirements.lock.txt、THIRD_PARTY_NOTICES.md | scripts\ |
 
-不会进入包：docs\TEST.md、docs\BUILD.md、docs\MEMORY.md、docs\TASK.md、tests\、logs\、build 本身、logo\ 除 xyocr-avatar-512.png 外的生成脚本/字体/OFL/中间图像、旧 archive、开发用 generate_tests.py / run_tests.py / test_*.py / build_skill.py / generate_dwg_template.ps1 / test-config.json、__pycache__ 和本机 config.json。
+不会进入包：docs\TEST.md、docs\BUILD.md、docs\MEMORY.md、docs\TASK_CURRENT_VERSION.md、tests\、logs\、build 本身、logo\ 除 xyocr-avatar-512.png 外的生成脚本/字体/OFL/中间图像、旧 archive、开发用 generate_tests.py / run_tests.py / test_*.py / build_skill.py / generate_dwg_template.ps1 / test-config.json、__pycache__ 和本机 config.json。
 
 ## 校验（build_skill.py 自动）
 

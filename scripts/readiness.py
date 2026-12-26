@@ -23,6 +23,19 @@ _PROBE_CODE = (
     'print(json.dumps(out))\n'
 ) % (MODULE_NAMES,)
 
+# Cheap existence check for the cache-hit path: locating a package avoids the
+# ~1s import cost of numpy/rapidocr but still catches deleted venv dependencies.
+_SPEC_CODE = (
+    'import importlib.util, json\n'
+    'out = {}\n'
+    'for name in %r:\n'
+    '    try:\n'
+    '        out[name] = importlib.util.find_spec(name) is not None\n'
+    '    except Exception:\n'
+    '        out[name] = False\n'
+    'print(json.dumps(out))\n'
+) % (MODULE_NAMES,)
+
 
 def _probe_python_modules(python_exe):
     """Import the modules in the CONFIGURED interpreter (never this process)."""
@@ -55,6 +68,45 @@ def _models_ok(cfg):
         return (len(missing) == 0, missing)
     except Exception as exc:
         return (False, ["check_error: " + type(exc).__name__ + ": " + str(exc)])
+
+
+def _probe_python_module_specs(python_exe):
+    mods = {name: False for name in MODULE_NAMES}
+    try:
+        proc = subprocess.run([str(python_exe), '-B', '-c', _SPEC_CODE], capture_output=True,
+                              text=True, timeout=30)
+        if proc.returncode != 0:
+            return mods, 'pythonExe module-spec probe failed (exit %s): %s' % (
+                proc.returncode, (proc.stderr or '').strip()[-500:])
+        lines = [ln for ln in (proc.stdout or '').splitlines() if ln.strip()]
+        data = json.loads(lines[-1]) if lines else {}
+        return {name: bool(data.get(name)) for name in MODULE_NAMES}, None
+    except Exception as exc:
+        return mods, type(exc).__name__ + ': ' + str(exc)[:300]
+
+
+def quick_readiness(cfg):
+    """Fast dependency completeness check for a cache hit.
+
+    It uses find_spec (not import) plus model metadata/hash checks, so it costs
+    a fraction of probe_readiness's heavy module imports.  A true result is a
+    presence check; full import remains the authoritative readiness probe.
+    """
+    py = Path(str(cfg.get("pythonExe") or ""))
+    py_ok = py.is_file()
+    mods = {name: False for name in MODULE_NAMES}
+    probe_error = None
+    if py_ok:
+        mods, probe_error = _probe_python_module_specs(str(py))
+    models_ok, missing = _models_ok(cfg)
+    image_ready = bool(py_ok and mods["PIL"] and mods["numpy"] and mods["psutil"] and mods["rapidocr"] and models_ok)
+    pdf_ready = bool(image_ready and mods["pypdfium2"])
+    return {"schema": "xyocr.readiness-quick.v1", "pythonExeExists": py_ok,
+            "modules": mods, "modulesCheckedWith": str(py), "pythonProbeError": probe_error,
+            "missingModules": [name for name, ok in mods.items() if not ok],
+            "modelsReady": models_ok, "missingModels": missing,
+            "imageReady": image_ready, "pdfReady": pdf_ready,
+            "envReady": bool(image_ready and pdf_ready)}
 
 
 def probe_readiness(cfg):

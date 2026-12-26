@@ -21,6 +21,8 @@
 ;;;      layer arch-site (color 1), linetype ACAD_ISO05W100, closed
 ;;;      polyline; source converted to ASCII-only ANSI and all Chinese
 ;;;      comments/messages translated to English.
+;;;    2026-12-26: replaced a real-survey coordinate in the batpl-decimal example
+;;;      with synthetic 123456.789 (privacy cleanup; no logic change).
 ;;; ===========================================================================
 
 (princ "\n[BatchPolyLine] Loaded (version V1.0.0)\n")
@@ -355,7 +357,7 @@
 
 
 
-;;    (batpl-decimal "35606029.549") => 35606029.549
+;;    (batpl-decimal "123456.789") => 123456.789
 ;;    (batpl-dedupe '((0.0 0.0) (0.0 0.0) (1200.0 0.0) (0.0 0.0)))
 
 ;;    (batpl-dedupe '((0.0 0.0) (0.0 0.0)))                    => (((0.0 0.0)) 1)

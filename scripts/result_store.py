@@ -131,7 +131,12 @@ def _doc_ok(doc, sha256, scope):
 
 
 def lookup(output_dir, sha256, scope, cfg=None):
-    """Return {doc, path, tier, record} from confirmed, else current, or None."""
+    """Return {doc, path, tier, record} from confirmed, else current, or None.
+
+    A hit means a completed result exists for this exact source hash and scope.
+    The cfg argument is retained for callers; OCR engine/model/DPI/tuning values
+    do not invalidate that result (the user still confirms its displayed table).
+    """
     scope = _norm_scope(scope)
     for tier in ('confirmed', 'current'):
         rec = read_record(output_dir, tier, sha256, scope)
@@ -148,15 +153,9 @@ def lookup(output_dir, sha256, scope, cfg=None):
             continue
         if not _doc_ok(doc, sha256, scope):
             continue
-        if cfg is not None:
-            meta = doc.get('meta') or {}
-            # Evidence-free vision/user results have no OCR meta to compare; their
-            # contract is validated by reading_schema_version above.  OCR-backed
-            # docs must match the current engine/model/DPI contract.
-            if meta.get('ocr_engine') or doc.get('source') not in ('vision', 'user'):
-                from ocr_contract import cache_meta_matches
-                if not cache_meta_matches(meta, cfg):
-                    continue
+        # The result is an already-completed reading for this exact input SHA and
+        # scope.  OCR engine/models/DPI/tuning are provenance only; the user still
+        # confirms the displayed table.  _doc_ok enforces readable schema + hash.
         # A parcel subset is valid only while the result it was derived from is
         # still that scope's current revision (same review_token / revision).
         if not derivation_still_current(output_dir, doc):

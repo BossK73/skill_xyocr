@@ -81,6 +81,15 @@ desktop.ini
 /assets/
 /build/
 
+# --- Optional visualization (manual request only) -----------------------------
+# The optional visualization generator keeps its npm download cache under
+# assets/ and writes reports under build/. Both are local build-stage data;
+# never track the npm cache and never put visualization outputs in a release.
+# /assets/.npm-cache/ is also covered by /assets/ above; the explicit rules
+# document intent and still hold if those broad ignore rules are narrowed.
+assets/.npm-cache/
+build/visualization/
+
 # --- Source and test data: keep tracked ---------------------------------------
 # AGENTS.md: docs/ and scripts/ are the hand-edited source; scripts belong in
 # scripts/. /tests/ is the script-generated, sanitized test dataset and must be

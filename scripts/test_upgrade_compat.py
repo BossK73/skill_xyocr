@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Offline tests for 1.0.x/1.1.0 -> 1.2.2 upgrade cleanup, config migration, model cleanup."""
+"""Offline tests for 1.0.x/1.1.0 -> 1.2.3 upgrade cleanup, config migration, model cleanup."""
 from __future__ import annotations
 import json
 import sys
@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 import upgrade_migrate as um
 
 
@@ -72,7 +73,7 @@ def test_config_migration():
         _write(cfgp, json.dumps(old))
         oldp = Path(t) / "old-config.json"
         _write(oldp, json.dumps(old))
-        r = um.migrate_config(cfgp, oldp, "1.2.2")
+        r = um.migrate_config(cfgp, oldp, "1.2.3")
         assert r["migrated"]
         new = json.loads(cfgp.read_text(encoding="utf-8"))
         assert new["schemaVersion"] == 3 and new["readingSchemaVersion"] == "xyocr.reading.v2"
@@ -82,7 +83,7 @@ def test_config_migration():
         assert new["firstRunState"]["drawingPreflightDone"] is False, "preflight re-required after migration"
         assert new["firstRunState"]["hostProbeDone"] is True
         assert "accoreConsoleNeedsChoice" not in new
-        r2 = um.migrate_config(cfgp, oldp, "1.2.2")
+        r2 = um.migrate_config(cfgp, oldp, "1.2.3")
         new2 = json.loads(cfgp.read_text(encoding="utf-8"))
         for k in ("customFutureField", "cpuThreads", "firstRunState"):
             if k == "firstRunState":
@@ -154,7 +155,23 @@ def test_installer_guards_static():
     assert t.index("Assert-NativeSuccess 'model verification'") < t.index('cleanup-models --old-config'), \
         'legacy model cleanup must happen only after models succeeded'
     assert 'returned nonzero' not in t, 'installer must throw instead of warning and printing INSTALL_OK'
-    print('PASS installer guards: BOM, preserve-accore probe, fail-fast native checks, cleanup after model success')
+    assert '$BootstrapOnly' in t and 'BOOTSTRAP_OK' in t
+    assert 'uv pip install --python $venvPython --no-deps @renderReqs' in t
+    assert 'requirements.lock.txt' in t
+    wb = (HERE / 'wb_cache_lookup.ps1').read_text(encoding='utf-8')
+    assert 'XYOCR_WORKBUDDY_PYTHON' in wb and 'Find-FromRoot' in wb
+    assert 'App Paths' in wb and 'Uninstall' in wb, 'bundled-python discovery must cover install-location variants'
+    assert 'ocr_job.py' in wb and 'lookup' in wb
+    assert '--review-out' in wb and 'review_path' in wb, 'wb cache hit must use the UTF-8 review-file bridge'
+    assert '--env-check' in wb, 'wb cache hit must request the quick dependency check'
+    sh = (HERE / 'wb_cache_lookup.sh').read_text(encoding='utf-8')
+    assert '--env-check' in sh, 'Bash cache lookup must request the quick dependency check'
+    assert 'XYOCR_WORKBUDDY_PYTHON' in sh and 'Programs/WorkBuddy' in sh
+    assert 'ocr_job.py' in sh and '--show-review' in sh and '--path' in sh
+    import build_skill
+    assert 'wb_cache_lookup.sh' in build_skill.SKILL_SCRIPT_FILES
+    assert 'wb_cache_lookup.ps1' in build_skill.SKILL_SCRIPT_FILES
+    print('PASS installer guards: BOM, preserve-accore probe, fail-fast native checks, cleanup after model success; BootstrapOnly + portable wb Python lookup present')
 
 
 

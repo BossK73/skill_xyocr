@@ -31,10 +31,10 @@ def frontmatter(text: str) -> dict[str, str]:
 def main() -> int:
     text = SKILL.read_text(encoding='utf-8')
     fm = frontmatter(text)
-    assert fm.get('version') == '1.2.2', fm.get('version')
-    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.2'
+    assert fm.get('version') == '1.2.3', fm.get('version')
+    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.3'
     for key in ('description', 'description_zh', 'description_en'):
-        assert '1.2.2' in fm.get(key, ''), key + ' is not updated for 1.2.2'
+        assert '1.2.3' in fm.get(key, ''), key + ' is not updated for 1.2.3'
 
     # Whitespace/emphasis-insensitive: these fragments are from the 1.2.1
     # wording that triggered WorkBuddy's classifier and must not return.
@@ -42,10 +42,17 @@ def main() -> int:
     for phrase in ('一律用Bash工具执行下面命令', '不要用PowerShell', '误判为提示注入'):
         assert phrase not in compact, 'prompt-injection-review trigger is back: ' + phrase
 
-    print('PASS security-review regression: old flagged wording absent; version metadata is 1.2.2')
+    # WorkBuddy's host memory_system otherwise tells the model to write a daily
+    # Markdown log after substantive work.  The skill must state the user's
+    # explicit exception and silence planning/reasoning prose; clarify that raw
+    # table values (area/mu) are not forbidden phrasing.
+    for phrase in ('不写任何 Markdown 日志', '不要输出思考过程', '.workbuddy\\memory\\*.md',
+                   '原表自带的面积/亩等文字不算禁用词', 'CSV 导出不需要先'):
+        assert phrase in text, 'missing silent/no-log contract: ' + phrase
+
+    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; version metadata is 1.2.3')
     return 0
 
 
 if __name__ == '__main__':
     raise SystemExit(main())
-

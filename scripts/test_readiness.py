@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 import readiness
 
 NAMES = readiness.MODULE_NAMES
@@ -70,7 +71,27 @@ def main():
             assert json.loads((td / "prepareStatus.json").read_text(encoding="utf-8"))["pdfReady"] is True
         finally:
             readiness._models_ok, readiness._probe_python_modules = omm, opm
-    print("PASS readiness tiers: configured-interpreter module probe; imageReady/pdfReady; prepareStatus.json")
+
+        # quick_readiness is the cheap cache-hit path (find_spec + model hashes).
+        ospec = readiness._probe_python_module_specs
+        try:
+            readiness._models_ok = lambda c: (True, [])
+            readiness._probe_python_module_specs = lambda py: (_mods("PIL", "numpy", "psutil", "rapidocr"), None)
+            q = readiness.quick_readiness(cfg)
+            assert q["imageReady"] is True and q["pdfReady"] is False and q["envReady"] is False, q
+            assert q["missingModules"] == ["pypdfium2"], q
+            readiness._probe_python_module_specs = lambda py: (_mods(*NAMES), None)
+            q = readiness.quick_readiness(cfg)
+            assert q["envReady"] is True and not q["missingModules"], q
+            readiness._models_ok = lambda c: (False, ["PP-OCRv6_det_small.onnx"])
+            q = readiness.quick_readiness(cfg)
+            assert q["envReady"] is False and q["missingModels"], q
+        finally:
+            readiness._models_ok, readiness._probe_python_module_specs = omm, ospec
+        mods, err = readiness._probe_python_module_specs(sys.executable)
+        assert err is None and set(mods) == set(NAMES), (err, mods)
+
+    print("PASS readiness tiers: configured-interpreter module probe; imageReady/pdfReady; prepareStatus.json; quick cache-hit env check")
     return 0
 
 

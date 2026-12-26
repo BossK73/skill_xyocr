@@ -1,0 +1,9 @@
+{
+  "name": "xyocr-visualization",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Manual-only xyocr behaviour flowchart builder. Not part of the skill runtime or release.",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

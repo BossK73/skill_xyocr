@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 
 from artifact_store import review_token
 from apply_corrections import apply_patch

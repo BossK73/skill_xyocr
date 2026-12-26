@@ -12,6 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 import service_ctl
 
 os.environ["XYOCR_NO_DEEP_ACCORE_SCAN"] = "1"
@@ -120,6 +121,23 @@ def main():
             assert service_ctl.detect_accoreconsole(cfg, save=True) is None
             assert state["calls"] == calls_before
             assert Path(cfg["_configPath"]).read_text(encoding="utf-8") == before
+
+            # Installer/reinstall probe --preserve-accore must still re-discover when
+            # the old state has no valid selection (not_found), while keeping a valid one.
+            import io, contextlib, first_run
+            stt = cfg['firstRunState']
+            stt['accoreConsoleState'] = 'not_found'; stt['accoreConsoleCandidates'] = []
+            cfg['accoreConsoleExe'] = ''; _save(cfg)
+            state['cands'] = [c2020]; calls_before = state['calls']
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = first_run.main(['probe', '--config', cfg['_configPath'], '--preserve-accore'])
+            reloaded = json.loads(Path(cfg['_configPath']).read_text(encoding='utf-8'))
+            assert rc == 0 and state['calls'] == calls_before + 1, (rc, state, reloaded['firstRunState'].get('accoreConsoleState'))
+            assert reloaded['accoreConsoleExe'] == c2020['path'] and reloaded['firstRunState']['accoreConsoleState'] == 'selected', reloaded['firstRunState']
+            calls_after = state['calls']
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = first_run.main(['probe', '--config', cfg['_configPath'], '--preserve-accore'])
+            assert rc == 0 and state['calls'] == calls_after, 'a valid preserved selection must not be rescanned'
         finally:
             service_ctl.accoreconsole_candidates = real
 

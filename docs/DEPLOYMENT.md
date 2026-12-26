@@ -1,4 +1,4 @@
-# xyocr 1.2.2 部署与升级说明
+# xyocr 1.2.3 部署与升级说明
 
 本文只讲安装、升级与首次运行前准备；识别、读数、确认、绘图流程以 `SKILL.md` 为准。
 
@@ -16,7 +16,7 @@
 ```powershell
 $skill = Join-Path $env:USERPROFILE '.workbuddy\skills\xyocr'   # 用户指定则替换
 $kit = '<解压后的 flat 发行目录>'
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$kit\scripts\install_skill.ps1" -SkillDir "$skill" -InstallRoot "$skill"
+& "$kit\scripts\install_skill.ps1" -SkillDir "$skill" -InstallRoot "$skill"   # WorkBuddy：用 PowerShell 工具执行；不要从 Bash 调 powershell.exe
 ```
 
 - 默认：`SkillDir=%USERPROFILE%\.workbuddy\skills\xyocr`，`InstallRoot=SkillDir`，`VenvDir=<InstallRoot>\venv`，`ModelDir=<InstallRoot>\models\ppocrv6`；后两者可另指省空间。其它参数：`-PythonVersion`、`-UvExe`、`-UvPythonDir`、`-RecreateVenv`、`-SkipDependencies`、`-SkipCopy`、`-AccoreConsoleExe <path>`。
@@ -30,6 +30,12 @@ $kit = '<解压后的 flat 发行目录>'
 - 解压新 flat zip 到临时 `$kit`，用同一组原路径参数重跑安装器即可；`installMode` 变为 `upgrade`，再次运行幂等。
 - 1.0.x：`uv sync` 清掉 Paddle/PaddleX 等旧依赖；`ocrVersion`/`ocrDetModel`/`ocrRecModel` 迁到 PP-OCRv6 small，`ocrEngine=RapidOCRLite`；删旧 `scripts\runtime`；旧 PP-OCRv5 模型只删旧 `modelDir` 内可归因条目。
 - 1.1.0：旧 parser 入口（`proxy.py`、`ocr_call.py`、`ocr_orientation.py`）被清单差集删除；旧结果保留但新 `reading_schema_version` 不命中旧缓存；objects/logs/venv/models/config/accore 状态保留。
+
+## 快速冷启动（缓存命中先回表）
+
+- 首次使用或 venv/模型被删导致 `hostProbeDone` 不成立时，先按 `SKILL.md` §0c 用 `scripts\wb_cache_lookup.ps1` 查找 WorkBuddy 自带 Python（按本机实际安装位置，含常见安装根、注册表、进程路径、PATH；不递归扫盘）并跑标准库 `ocr_job.py lookup`，不需要 venv；也可给该入口 `-OutputDir` 指定自定义 RuntimeDataDir 的 objects。
+- 缓存未命中才运行 `install_skill.ps1 -BootstrapOnly`：建 venv Python、复制发行文件、写 config、按 lock 版本安装 Pillow/pypdfium2（渲染依赖）；随后 `prepare --show-review --skip-accore-sync --vision-first`，依赖/模型未装完时立即走 Viewimage，完整安装用不带 `-BootstrapOnly` 的 `install_skill.ps1` 在后台补完。普通完整安装行为不变。
+- 自定义安装路径：发行文件复制到 `-SkillDir`，`config.json` 在 SkillDir；`-VenvDir`、`-ModelDir`、`-RuntimeDataDir` 可另指（`-RuntimeDataDir` 默认是 SkillDir 上级的 `.xyocr-data`，其下 `objects`/`logs`）。查缓存优先读 config 的 outputDir；无 config 时按 SkillDir 上级 `.xyocr-data\objects` 推；若另指定 `-RuntimeDataDir`，`wb_cache_lookup.ps1 -OutputDir "<RuntimeDataDir>\objects"`。
 
 ## 首次运行准备（安装后）
 

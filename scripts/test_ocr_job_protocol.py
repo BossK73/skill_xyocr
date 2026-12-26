@@ -15,6 +15,7 @@ os.environ["XYOCR_NO_DEEP_ACCORE_SCAN"] = "1"
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 import ocr_job
 import batch_job
 import race_wait
@@ -414,6 +415,243 @@ def test_prepare_and_cache_hit(td):
     st2 = json.loads((jd / "state.json").read_text(encoding="utf-8"))
     assert st2["state"] == "evidence_ready" and st2["tokens_count"] == 1, st2
     print("PASS ocr_job prepare: cache hit without job; queued + pages prewarmed + request written; worker reuses pages")
+
+
+def test_prepare_show_review_cache_first(td):
+    """prepare --show-review is the one-call cache-first front door.
+
+    A hit must print the full review table + REVIEW_TOKEN immediately, without
+    rendering pages, creating a job, or starting OCR.  A miss must keep the
+    previous queued-job JSON contract.
+    """
+    import contextlib
+    import hashlib
+    import io
+    import re
+    from PIL import Image
+    import service_ctl
+    from review_result import build_markdown
+    from review_state import refresh_review_state
+
+    base = Path(td) / 'cache-first'; base.mkdir(exist_ok=True)
+    cfg = _cfg(base)
+    Path(cfg['outputDir']).mkdir(parents=True, exist_ok=True)
+
+    img = Image.new('RGB', (19, 19), 'white')
+    b = io.BytesIO(); img.save(b, format='PNG'); data = b.getvalue()
+    inp = base / 'cached.png'; inp.write_bytes(data)
+    sha = hashlib.sha256(data).hexdigest()
+    meta = {'ocr_engine': 'RapidOCRLite', 'ocr_engine_version': '5.0.0a18',
+            'ocr_version': 'PP-OCRv6', 'ocr_det_model': 'PP-OCRv6_det_small',
+            'ocr_rec_model': 'PP-OCRv6_rec_small', 'ocr_dpi': 200,
+            'ocr_det_limit_side_len': 960, 'ocr_det_limit_type': 'max',
+            'ocr_rec_batch_size': 16, 'parser_version': READING_SCHEMA_VERSION,
+            'selected_pages': []}
+    ev = {'schema': 'xyocr.evidence.v1', 'input_sha256': sha, 'file': 'cached.png',
+          'pages': [], 'tokens': [], 'issues': [], 'meta': meta}
+    reading = {'schema': 'xyocr.reading.v2', 'input_sha256': sha, 'source': 'user',
+               'parcels': [{'id': 'parcel_01', 'points': [
+                   {'order': 1, 'point_id': 'A1', 'x': 0, 'y': 0, 'page': 0},
+                   {'order': 2, 'point_id': 'A2', 'x': 0, 'y': 10, 'page': 0},
+                   {'order': 3, 'point_id': 'A3', 'x': 10, 'y': 10, 'page': 0}]}]}
+    _dest, doc = submit_to_outputs(reading, ev, output_dir=Path(cfg['outputDir']), cfg=cfg)
+    jobs_dir = Path(cfg['outputDir']) / 'jobs'
+    assert not jobs_dir.exists()
+
+    def run_cli(argv):
+        old_load = service_ctl.load_config
+        service_ctl.load_config = lambda *_a, **_k: cfg
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                rc = ocr_job.main(argv)
+        finally:
+            service_ctl.load_config = old_load
+        return rc, out.getvalue()
+
+    import ocr_evidence
+    old_render = ocr_evidence.render_pages
+    def forbidden_render(*_a, **_k):
+        raise AssertionError('cache hit must not render pages')
+    ocr_evidence.render_pages = forbidden_render
+    try:
+        rc, text = run_cli(['prepare', str(inp), '--show-review', '--config', 'ignored'])
+    finally:
+        ocr_evidence.render_pages = old_render
+    refresh_review_state(doc)
+    expected = build_markdown(doc) + '\n\nREVIEW_TOKEN=' + doc['review_token'] + '\n'
+    assert rc == 0 and text == expected, (rc, text[:500])
+    assert 'job_id' not in text and not jobs_dir.exists(), 'cache hit is a review response, not a queued job'
+
+    # A cache miss keeps the old prepare JSON contract; only hits replace JSON with the review text.
+    img2 = Image.new('RGB', (20, 20), 'black')
+    b2 = io.BytesIO(); img2.save(b2, format='PNG')
+    inp2 = base / 'fresh.png'; inp2.write_bytes(b2.getvalue())
+    rc2, text2 = run_cli(['prepare', str(inp2), '--show-review', '--vision-first', '--config', 'ignored'])
+    miss = json.loads(text2)
+    assert rc2 == 0 and miss.get('ok') and miss.get('prepared') is True and miss.get('job_id'), miss
+    assert 'REVIEW_TOKEN=' not in text2 and not miss.get('cache_hit')
+    assert Path(miss['job_dir']).is_dir()
+    assert miss.get('vision_first') is True and miss.get('ocr_ready') is False, miss
+    assert miss.get('missing_models') or miss.get('missing_modules'), 'readiness reason missing'
+
+    # A forced refresh must bypass the hit path too.
+    rc3, text3 = run_cli(['prepare', str(inp), '--force', '--show-review', '--config', 'ignored'])
+    forced = json.loads(text3)
+    assert rc3 == 0 and forced.get('prepared') is True and not forced.get('cache_hit'), forced
+    assert 'REVIEW_TOKEN=' not in text3
+
+    # Stdlib-only lookup (WorkBuddy Python): works without a config and with an explicit
+    # outputDir for custom SkillDir/RuntimeDataDir.  A hit prints the same review text.
+    rc4, text4 = run_cli(['lookup', str(inp), '--config', 'missing-cfg', '--output-dir', str(Path(cfg['outputDir'])), '--show-review'])
+    assert rc4 == 0 and text4 == expected, (rc4, text4[:300])
+    rc5, text5 = run_cli(['lookup', str(inp2), '--config', 'missing-cfg', '--output-dir', str(Path(cfg['outputDir']))])
+    lo = json.loads(text5)
+    assert rc5 == 0 and lo.get('ok') and lo.get('cache_hit') is False and lo.get('config_exists') is False, lo
+    direct = ocr_job.cmd_lookup({'outputDir': str(Path(cfg['outputDir']))},
+                                 SimpleNamespace(file=str(inp), page=None, force=False))
+    assert direct.get('cache_hit') is True and direct.get('saved_to') == str(_dest), direct
+    assert direct.get('hostProbeDone') is False, direct
+    pcfg = dict(cfg); pcfg['firstRunState'] = {'hostProbeDone': True}
+    assert ocr_job.cmd_lookup(pcfg, SimpleNamespace(file=str(inp), page=None, force=False)).get('hostProbeDone') is True
+
+    # WorkBuddy's PowerShell tool drops blank lines from stdout.  A -ShowReview cache
+    # hit therefore writes the exact UTF-8 review text and returns its path as JSON;
+    # reading that file via Bash cat preserves the GFM table's required blank lines.
+    review_file = base / 'review-out.md'
+    rc4b, text4b = run_cli(['lookup', str(inp), '--config', 'missing-cfg', '--output-dir',
+                            str(Path(cfg['outputDir'])), '--show-review', '--review-out', str(review_file)])
+    routed = json.loads(text4b)
+    assert rc4b == 0 and routed.get('cache_hit') is True and Path(routed['review_path']) == review_file.resolve(), routed
+    routed_text = review_file.read_text(encoding='utf-8')
+    assert routed_text == expected, (routed_text[:200], expected[:200])
+    assert '## 识别结果（请确认后才可绘制）\n\n- 源文件:' in routed_text
+    assert '坐标:None\n\n| order |' in routed_text
+
+    # Cache hit + quick env check: an incomplete dependency set must produce an
+    # actionable footer (start background install, still show the cached table).
+    import readiness
+    old_quick = readiness.quick_readiness
+    try:
+        readiness.quick_readiness = lambda c: {'envReady': False, 'imageReady': False, 'pdfReady': False,
+                                                 'missingModules': ['pypdfium2'], 'missingModels': ['x.onnx']}
+        rc4c, text4c = run_cli(['lookup', str(inp), '--config', 'missing-cfg', '--output-dir',
+                                str(Path(cfg['outputDir'])), '--show-review', '--env-check'])
+        assert rc4c == 0 and text4c.startswith(expected), (rc4c, text4c[:300])
+        marker = json.loads(text4c.split('XYOCR_ENV_NOT_READY: ', 1)[1].strip())
+        assert marker == {'missing_modules': ['pypdfium2'], 'missing_models': ['x.onnx']}, marker
+        readiness.quick_readiness = lambda c: {'envReady': True, 'imageReady': True, 'pdfReady': True,
+                                                 'missingModules': [], 'missingModels': []}
+        rc4d, text4d = run_cli(['lookup', str(inp), '--config', 'missing-cfg', '--output-dir',
+                                str(Path(cfg['outputDir'])), '--show-review', '--env-check'])
+        assert rc4d == 0 and text4d == expected and 'XYOCR_ENV_NOT_READY' not in text4d
+        readiness.quick_readiness = lambda c: {'envReady': False, 'imageReady': False, 'pdfReady': False,
+                                                 'missingModules': ['numpy'], 'missingModels': []}
+        env_json_path = base / 'review-out-env.md'
+        rc4e, text4e = run_cli(['lookup', str(inp), '--config', 'missing-cfg', '--output-dir',
+                                str(Path(cfg['outputDir'])), '--show-review', '--env-check',
+                                '--review-out', str(env_json_path)])
+        env_out = json.loads(text4e)
+        assert rc4e == 0 and env_out.get('env_ready') is False and env_out.get('ocr_ready') is False, env_out
+        assert env_out.get('missing_modules') == ['numpy'] and env_out.get('review_path')
+        assert env_json_path.is_file() and 'XYOCR_ENV_NOT_READY' not in env_json_path.read_text(encoding='utf-8')
+    finally:
+        readiness.quick_readiness = old_quick
+
+    # Skip sync flag must prevent the costly accoreconsole scan in the cold path.
+    old_sync = service_ctl.sync_accoreconsole
+    service_ctl.sync_accoreconsole = lambda *_a, **_k: (_ for _ in ()).throw(AssertionError('sync should be skipped'))
+    try:
+        rc6, text6 = run_cli(['prepare', str(inp), '--show-review', '--skip-accore-sync', '--config', 'ignored'])
+    finally:
+        service_ctl.sync_accoreconsole = old_sync
+    assert rc6 == 0 and text6 == expected, (rc6, text6[:200])
+
+    # The fast lookup above already missed for a new file.  prepare must accept that
+    # known-miss result and NOT run a second result lookup (wasted time/tokens).
+    old_lookup = ocr_job.lookup
+    lookup_calls = []
+    def spy_lookup(*a, **k):
+        lookup_calls.append(1)
+        return old_lookup(*a, **k)
+    ocr_job.lookup = spy_lookup
+    try:
+        rc7, text7 = run_cli(['prepare', str(inp), '--show-review', '--skip-cache-lookup',
+                              '--skip-accore-sync', '--config', 'ignored'])
+    finally:
+        ocr_job.lookup = old_lookup
+    assert rc7 == 0 and lookup_calls == [], lookup_calls
+    known_miss = json.loads(text7)
+    assert known_miss.get('ok') is True and known_miss.get('job_id') and not known_miss.get('cache_hit'), known_miss
+    assert '## 识别结果' not in text7
+
+    # Contract guard: the skill must call the cache-first command and must not tell
+    # the model to call review_result again after the one-call hit response.
+    skill = (ROOT / 'docs' / 'SKILL.md').read_text(encoding='utf-8')
+    compact = re.sub(r'\s+', '', skill)
+    for token in ('--show-review', '先查识别缓存', '结果缓存已命中', '不调`review_result.py`',
+                  '不启动vision/OCR/子代理', 'cache_hit:true'):
+        assert token in skill or token in compact, 'missing cache-first contract: ' + token
+    assert '先查识别缓存（命中直接回表）' in skill
+    assert 'review_result.py --input <saved_to>' in skill, 'batch cache-hit path must stay documented'
+    for token in ('wb_cache_lookup.ps1', 'wb_cache_lookup.sh', 'workbuddy_python_not_found',
+                  'vision_first', 'ocr_ready', 'BootstrapOnly', 'PowerShell 工具'):
+        assert token in skill, 'missing cold-start contract: ' + token
+    for token in ('review_path', '--review-out', 'PowerShell 工具会吞空行', 'cat "<review_path>"'):
+        assert token in skill, 'missing review-file bridge contract: ' + token
+    for token in ('XYOCR_ENV_NOT_READY', 'env_ready', 'missing_*', '--skip-cache-lookup', 'hostProbeDone'):
+        assert token in skill, 'missing cache-hit env-check contract: ' + token
+    assert 'powershell.exe -NoProfile' not in skill, 'WorkBuddy rejects powershell.exe launched from Bash'
+    assert 'allowed-tools:' in skill and 'PowerShell' in skill.split('allowed-tools:', 1)[1].splitlines()[0]
+    print('PASS prepare --show-review: one-call cache hit table, no render/job/OCR; miss and --force preserved')
+
+
+def test_source_hash_result_cache_reuse(td):
+    """A completed result reuses by source hash+scope regardless of OCR settings."""
+    import hashlib
+    import io
+    from PIL import Image
+    from ocr_contract import READING_SCHEMA_VERSION
+
+    base = Path(td) / 'source-hash-reuse'; base.mkdir(exist_ok=True)
+    cfg = _cfg(base); cfg['ocrRecBatchSize'] = 8
+    img = Image.new('RGB', (21, 21), 'white'); b = io.BytesIO(); img.save(b, format='PNG'); data = b.getvalue()
+    inp = base / 'tuned.png'; inp.write_bytes(data); sha = hashlib.sha256(data).hexdigest()
+    meta = {'ocr_engine': 'RapidOCRLite', 'ocr_engine_version': '5.0.0a18',
+            'ocr_version': 'PP-OCRv6', 'ocr_det_model': 'PP-OCRv6_det_small',
+            'ocr_rec_model': 'PP-OCRv6_rec_small', 'ocr_dpi': 200,
+            'ocr_det_limit_side_len': 960, 'ocr_det_limit_type': 'max',
+            'ocr_rec_batch_size': 8, 'parser_version': READING_SCHEMA_VERSION, 'selected_pages': []}
+    ev = {'schema': 'xyocr.evidence.v1', 'input_sha256': sha, 'file': 'tuned.png',
+          'pages': [], 'tokens': [], 'issues': [], 'meta': meta}
+    reading = {'schema': 'xyocr.reading.v2', 'input_sha256': sha, 'source': 'user',
+               'parcels': [{'id': 'parcel_01', 'points': [
+                   {'order': 1, 'point_id': 'A1', 'x': 0, 'y': 0, 'page': 0},
+                   {'order': 2, 'point_id': 'A2', 'x': 0, 'y': 10, 'page': 0},
+                   {'order': 3, 'point_id': 'A3', 'x': 10, 'y': 10, 'page': 0}]}]}
+    dest, doc = submit_to_outputs(reading, ev, output_dir=base, cfg=cfg)
+    args = SimpleNamespace(file=str(inp), page=None, force=False)
+    # This is exactly the minimal cfg passed by `lookup` when config.json is missing.
+    cold = ocr_job.cmd_lookup({'outputDir': str(base)}, args)
+    assert cold.get('cache_hit') is True and cold.get('saved_to') == str(dest), cold
+    # After BootstrapOnly config exists but hostProbeDone=false (batch default 16).
+    boot_cfg = dict(cfg); boot_cfg['ocrRecBatchSize'] = 16; boot_cfg['firstRunState'] = {'hostProbeDone': False}
+    p = ocr_job.cmd_prepare(boot_cfg, SimpleNamespace(file=str(inp), type=None, page=None, force=False, skip_accore_sync=True))
+    assert p.get('cache_hit') is True and p.get('saved_to') == str(dest), p
+    # After host probing, engine/model/DPI/tuning may be changed; this already
+    # completed result is still reusable for the same source hash+scope (provenance,
+    # not correctness) and is shown to the user for confirmation.
+    probed_cfg = dict(boot_cfg); probed_cfg['firstRunState'] = {'hostProbeDone': True}
+    for field, value in (('ocrRecBatchSize', 16), ('ocrDpi', 300), ('ocrEngineVersion', '9.9.9-test'),
+                         ('ocrRecModel', 'PP-OCRv5_rec_mobile')):
+        changed = dict(probed_cfg); changed[field] = value
+        hit = ocr_job.cmd_lookup(changed, args)
+        assert hit.get('cache_hit') is True and hit.get('saved_to') == str(dest), (field, hit)
+    # A different source file (different hash) must not use that result.
+    other = base / 'other.png'; other.write_bytes(data + b'x')
+    miss = ocr_job.cmd_lookup(probed_cfg, SimpleNamespace(file=str(other), page=None, force=False))
+    assert miss.get('cache_hit') is False, miss
+    print('PASS completed result reuses by source hash + scope despite OCR setting changes; new file misses')
 
 
 def test_batch_job_prepare_dir(td):
@@ -1240,6 +1478,8 @@ def main():
         test_vision_request(td)
         test_tokens_and_stop_vision(td)
         test_prepare_and_cache_hit(td)
+        test_prepare_show_review_cache_first(td)
+        test_source_hash_result_cache_reuse(td)
         test_batch_job_prepare_dir(td)
         test_autoread_gate_no_premature_vision_stop(td)
         test_rotate_retry_applies_ready_candidate(td)

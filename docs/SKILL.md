@@ -2,12 +2,12 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.2 版优化了用户体验与目录结构。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.2 版优化了用户体验与目录结构。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.2 improves the user experience and directory structure.
-version: 1.2.2
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.3 版优化了命中识别缓存时的运行逻辑。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.3 版优化了命中识别缓存时的运行逻辑。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.3 optimizes the workflow when a recognition cache hit occurs.
+version: 1.2.3
 author: 李靖康
-allowed-tools: Bash, Read, Agent, TaskStop, ViewImage
+allowed-tools: Bash, Read, Agent, TaskStop, ViewImage, PowerShell
 examples_zh:
   - 识别这张宗地图里的坐标
   - 把识别结果导出为 CSV
@@ -18,39 +18,49 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.2
+# xyocr 1.2.3
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
-WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py>`/`<skill>` 填成带双引号的 Windows 路径。PowerShell 回显较长 JSON 时可能折行或插入换行。
+WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具**（`& ...`），**不要从 Bash 调 `powershell.exe` 或 cmd**——WorkBuddy 安全策略会直接拒绝该命令。`<py>`/`<skill>` 填成带双引号的 Windows 路径。PowerShell 回显较长 JSON 时可能折行或插入换行。
 
 ## 交互约定
 
 - **读图顺序**：先由 Viewimage 子代理尝试读图；只有 §2 的主代理看图条件（子代理不可用/仍存疑）成立时，才由主代理查看存疑页。
-- 只由脚本写 JSON/CSV/DWG/DXF/日志；不写说明或进度文档。不复述工具 JSON/推理过程。
+- **静默、不写 Markdown 日志**：用户明确要求本技能不写任何 Markdown 日志、工作记忆或进度/说明文档（包括 WorkBuddy 的 `<workspace>\.workbuddy\memory\*.md`）；只由脚本写 JSON/CSV/DWG/DXF/运行日志。不要输出思考过程、分析、计划或进度，直接调用工具，只在最后按 §4 回表；不复述工具 JSON。
 - `draw_dwg.py` 只在用户确认当前结果后调用。用户本轮开头已明确预授权「无存疑点的结果直接绘制，存疑的再确认」时，提交时加 `--preauthorize-ready --preauthorize-note '<用户原话>'`；只有 `preauthorize_ready:true` 且无未决 issue 的 `ready` 结果可免确认直接 draw。有 issue 仍逐条展示并确认；更正或选宗地后旧预授权失效，需重新确认。
-- **最终回复**：一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」+ 返回的原始表格 + issues。读 token、配对、写 reading、校验等中间过程留在工具调用里，不写进回复，也不加“接下来我会…”之类播报。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。
+- **最终回复**：一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」+ 返回的原始表格 + issues。读 token、配对、写 reading、校验等中间过程留在工具调用里，不写进回复，也不加“接下来我会…”之类播报。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表整段原样转发，原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。
 - 回复聚焦识别结果，不展开子代理、TaskStop 或竞速细节；后台 OCR 的 `task_id` 与收尾按 §1 C 用 `TaskOutput(block=true)` 消费。`<task-notification>`/`<teammate-message>` 是宿主通知，不针对通知文字另写回复。
 - 每次只读当前步骤所需输出一次；除首次使用或脚本报缺配置外，不先 Read config.json、不 Glob 目录、不跑 readiness/probe，也不重复 cat evidence/state。
 
 - **表格原样转发**：按文件顺序直接粘贴各 `reading_submit --show-review` 返回的原始表格；不手工重排、压缩或拼列，也不另写说明。
 
-## 0. 开始前
+## 0. 开始前：已初始化直接查；首次/损坏先查缓存
 
-- `config.json` 不存在或 `firstRunState.hostProbeDone != true`：按 `DEPLOYMENT.md` 首次安装；先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建立任务清单。
-- 平时直接用上面的默认 `<py>` 按第 1 节 `prepare`（脚本自己加载配置）；它报缺 config/未初始化时再按 `DEPLOYMENT.md`。
+WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（常见安装根、注册表、进程路径、PATH，不递归扫盘），**不写死路径**；两者只用标准库跑 `ocr_job.py lookup`，不需要 venv。自定义 SkillDir 也用实际 `<skill>` 的 `<cfg>`：无 config 时按 `<SkillDir 上级>\.xyocr-data\objects` 推缓存目录；若用 `-RuntimeDataDir` 另指，给快查加 `--output-dir "<RuntimeDataDir>\objects"`（PowerShell 兜底用 `-OutputDir`；有 config 时优先用它的 outputDir）。结果缓存只看源文件 `input_sha256` + 请求 scope：同一完整结果生成后，OCR 引擎/模型/DPI/调优参数变化都不再让它失效，直接拿给用户确认；结果 `schema` 仍须可被当前版本读取，用户确认门不变。
+
+- **第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。
+- **快查未命中**（返回 `cache_hit:false`）：`config_exists:true`、`pythonExeExists:true`、`hostProbeDone:true` 全满足→按 §1 A 用 `<py>` 跑 `prepare --show-review --skip-cache-lookup`（**刚已查过 miss，不再重复 lookup**；未命中→看 `ocr_ready`：`true` 走 B，`false` 走 §0c）。否则属于首次/损坏：先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建任务清单，再走下面 §0c 的 2–3 步。`hostProbeDone` 已包含在快查 JSON 中，**不要为此读 config.json**。
+- **只有快查报 `workbuddy_python_not_found`** 才用 PowerShell 兜底：用 WorkBuddy PowerShell 工具执行 `& "<skill>\scripts\wb_cache_lookup.ps1" -Path "<文件>" [-Page "<...>"] -Config "<cfg>" -ShowReview`。命中返回 JSON `cache_hit:true` + `review_path` + `env_ready`（及 `ocr_ready`/`missing_*`），用 Bash `cat "<review_path>"` 读原表（**不要拿 PowerShell 的文本当表**：工具会吞空行；内部是 `lookup --show-review --review-out`）。若 `env_ready:false`，同样立即用 PowerShell 工具按 §0c 第 3 步后台补装后再按 §4 回表；未命中照上一条分流。
 - 不预判 `visionCapable`；按第 1 节，OCR 第一遍自检不可信就立即并行启动子代理（不是固定倒计时）。AutoCAD 状态由入口 `sync_accoreconsole` 核对，不阻塞识别。
+- **§0c 首次/损坏（快查未命中后）**：
+  2. 未命中：用 **PowerShell 工具**同步跑 `& "<skill>\scripts\install_skill.ps1" -SkillDir "<skill>" -BootstrapOnly`（若原来用过自定义 `-InstallRoot`/`-VenvDir`/`-ModelDir`/`-RuntimeDataDir` 则带原参数；**install_skill.ps1 没有 `-Config` 参数**）。它建 venv Python、复制发行文件、写 config、只装锁定的 Pillow/pypdfium2 渲染依赖。随后用 `<py>` 跑 `prepare "<文件>" ... --show-review --skip-cache-lookup --skip-accore-sync --vision-first --config "<cfg>"`。若命中→§4+后台补装；否则得到 `vision_first:true` 的 job JSON（含 `agent_name`/`request_path`/`reading_path`）→**不启动 `run`/`wait-trusted`**：立即按 §2 固定模板创建 Viewimage 子代理，再 `race_wait.py --job <job_id> --timeout-ms ... --config "<cfg>"` 按 §2 处理（`vision_ready`→`reading_submit --reading ... --show-review`；`both_untrusted`/`vision_unavailable`→§2 主代理复核；`timeout` 不是许可）。同时执行第 3 步。
+  3. **后台补装**：用 **PowerShell 工具**的 `run_in_background:true` 跑 `& "<skill>\scripts\install_skill.ps1" -SkillDir "<skill>"`（不带 `-BootstrapOnly`，自定义路径带原参数），补依赖、模型、probe 和 readiness（`probe --preserve-accore`：有有效选择才保留；无有效选择/not_found 会重扫本机 AutoCAD）；记下宿主 task_id。它**不是 OCR `run`，不要按 §1 C 的 TaskOutput 阻塞等它**；收到完成 `<task-notification>` 只简报“xyocr 安装已补完”，不重发表格或再次确认。别重复启动已在跑的补装。
+- **已初始化但 `prepare` miss 且 `ocr_ready:false`**（依赖/模型被手动删）：不按 B 启动 OCR；直接用返回的 `request_path`/`agent_name` 按 §2 建 Viewimage 子代理并 `race_wait`，同时按上面第 3 步在后台跑完整 `install_skill.ps1` 修复。
+- 用户本轮明确 `--force` 重识别时：给快查 `--force` 或 `prepare --force` 跳过缓存。
 
-## 1. 每个文件：OCR 先行；第一遍自检不可信就立即并行启动 Viewimage
+## 1. 每个文件：先查识别缓存；未命中再 OCR / Viewimage
 
-**A. `prepare`（缓存检查 + 页图 + 视觉请求）**
+**A. 先查识别缓存：`prepare --show-review`（命中直接回表；未命中才准备页图与识别）**
 
 ```bash
-"<py>" "<skill>/scripts/ocr_job.py" prepare "<文件路径>" [--page <1-based页/范围>] [--force] --config "<cfg>"
+"<py>" "<skill>/scripts/ocr_job.py" prepare "<文件路径>" [--page <1-based页/范围>] [--force] --show-review --config "<cfg>"
 ```
 
-- `cache_hit:true` → 直接 `review_result.py --input <saved_to> --config <cfg>` 拿到表格并让用户确认（本轮仍须确认）；不重跑 OCR。
-- `prepare` 已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`；无需再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出不含 `agent_prompt`；Agent 的 prompt 用下面固定模板自拼。
+- 本步 Bash 的 `description` 写“先查识别缓存（命中直接回表）”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“准备页图并创建识别任务（缓存已查过）”；不得第二次查询同一文件的缓存。**
+- 输出以 `## 识别结果` 开头（含 `REVIEW_TOKEN=`）：结果缓存已命中；它就是 `review_result.py` 同款的完整表格。直接按 §4 展示确认——不调 `review_result.py`，不进入 B，不渲染页图、不启动 vision/OCR/子代理，也不再 `prepare`。本轮仍须确认。
+- 否则是未命中的 job JSON（含 `job_id`）：`ocr_ready:true`（或省略）按 B 继续；`ocr_ready:false` 按 §0c 的缺依赖路径，**不要启动 B**。`--force` 按用户要求跳过缓存直接准备，不会返回命中表。
+- 未命中时，`prepare` 已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`；无需再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出不含 `agent_prompt`；Agent 的 prompt 用下面固定模板自拼。
 
 **B. 受管后台启动 OCR；用 OCR 自检事件决定是否并行启动（没有固定倒计时）**
 
@@ -60,7 +70,7 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 "<py>" "<skill>/scripts/ocr_job.py" wait-trusted <job_id> --config "<cfg>"
 ```
 
-- `prepare` 返回 job 后，对每个未缓存 job **各发一条 Bash 工具调用**，设 `run_in_background:true`，命令必须是 `run`（不是 `launch`）。记下 Bash 返回的宿主 `task_id`（不是 `job_id`，与 job 配对）后，另起一条**前台 Bash** 等事件。不得用 shell `&`、`nohup`、`Start-Process` 或 `ocr_job.py launch`。
+- 仅对 `ocr_ready:true` 的未缓存 job：`prepare` 返回 job 后，对每个未缓存 job **各发一条 Bash 工具调用**，设 `run_in_background:true`，命令必须是 `run`（不是 `launch`）。记下 Bash 返回的宿主 `task_id`（不是 `job_id`，与 job 配对）后，另起一条**前台 Bash** 等事件。不得用 shell `&`、`nohup`、`Start-Process` 或 `ocr_job.py launch`。
 - Bash 返回任务句柄不等于 OCR 启动成功；启动状态看 `state.json` 的 pid / `wait-trusted`。Worker 通过独立心跳覆盖整个 OCR/旋转/放大过程；约 30 秒从未见 pid 返回 `ocr_not_started`。
 - `wait-trusted` 事件：
   - `event:"ocr_trusted"` → `ocr_job.py autoread <job_id> --config <cfg>` → 表格+`REVIEW_TOKEN` → 按 §1 C 消费该后台 `run` → 第 4 节。**不启动 Agent，不 call race_wait，不读 tokens。**
@@ -73,14 +83,14 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 
 **C. 最终回复前消费后台 OCR 任务**
 
-- Bash `run_in_background:true` 返回的宿主 `task_id`（不是 `job_id`）在启动时记下，并与 job 配对；批量时逐个记。
+- **只针对 OCR `run`**：Bash `run_in_background:true` 返回的宿主 `task_id`（不是 `job_id`）在启动时记下，并与 job 配对；批量时逐个记。补装安装任务的 task_id 不在此列，别在最终回复前 `TaskOutput(block=true)` 等它。
 - 发出含坐标表的最终回复前，对本次启动且未消费的每个后台 `run` 调用 `TaskOutput(task_id="<task_id>", block=true, timeout=300000)`，等它返回 `completed`/`failed`/`cancelled` 终态；若仍 `running`，继续用 `block=true` 等。这样 WorkBuddy 会把后台结果标为已消费，表格之后不会再因 `<task-notification>` 另起一轮过程回复。
 - `ocr_trusted`、`ocr_ready`、`vision_ready`、`both_untrusted` 等各条路径都适用：在发送表格或最终结论前完成该消费；vision 已胜/已取消 OCR 时，也按 task_id 等它到终态。`TaskOutput` 的输出不复述、不重新提交、不再生成确认问题；坐标表与确认问题只发一次。
 
 ## 1b. 多文件批量：整批并行，不逐文件等待
 
 - `batch_job.py prepare-dir '<目录>' --config '<cfg>'`；对话附件用 `batch_job.py prepare-files <路径...> --config '<cfg>'`（可混合目录/通配符，不用 `ls`）。返回紧凑列表（file/job_id/agent_name/request_path/page_count/input_sha256/...；不含 agent_prompt）；`--recursive` 才递归。
-- **逐个受管后台启动未缓存 job**：对 `prepare-files` 返回的每个 `ok:true` 且非 `cache_hit` 的 job，分别用 Bash 工具 `run_in_background:true` 启动 `ocr_job.py run <job_id> --config <cfg>`（每个 job 一条调用）。再 `batch_job.py gate <job_id...> --config '<cfg>'` 并发等第一遍事件；`gate` 只等待、不启动 worker。读返回 `trusted_job_ids` / `vision_job_ids` / `vision` / `failed` / `not_started_job_ids`（默认不含 `items`）。
+- **逐个受管后台启动未缓存 job**：`cache_hit:true` 的 item 用 `saved_to` 调 `review_result.py --input <saved_to> --config <cfg>` 取表并确认，不启动 OCR；对 `prepare-files` 返回的每个 `ok:true` 且非 `cache_hit` 的 job，分别用 Bash 工具 `run_in_background:true` 启动 `ocr_job.py run <job_id> --config <cfg>`（每个 job 一条调用）。再 `batch_job.py gate <job_id...> --config '<cfg>'` 并发等第一遍事件；`gate` 只等待、不启动 worker。读返回 `trusted_job_ids` / `vision_job_ids` / `vision` / `failed` / `not_started_job_ids`（默认不含 `items`）。
 - `trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。收到 `ocr_ready`+`autoread_ready:true` 时按 §2 立即 `TaskStop` 该 job 的 vision 子代理。
 - 创建 Agent 后：`batch_job.py race-wait <vision_job_ids...> --timeout-ms 30000 --config '<cfg>'`。它是 select 式并发等：`events` 里**任何一个** job 有结果就立即返回，`pending` 是还没结果的 job id；按 §2 处理 events 后，若 pending 非空就立刻再传 pending 调它。不要逐文件串行 `race_wait` 等一个完成再等下一个。
 - `not_started_job_ids`（也出现在 `failed`，`event:"ocr_not_started"`）→ 不走 vision；按 §1 B 用同一个 Bash 调用前台跑该 job 的 `ocr_job.py run`，timeout≥180000ms。后台 Bash 调用本身报错也这样回退；若前台被宿主自动转后台或超时，只看 `status`，不要重跑。
@@ -103,6 +113,7 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 | `failed`/`cancelled` | 看 `error`；若已单独拿到 `vision_ready` 就提交视觉，否则向用户报告，不伪造结果。 |
 
 **主代理 ViewImage 的硬门（必须遵守）**：必须先启动并等待 Viewimage 子代理；只有子代理明确回报不可用或 `race_wait` 返回 `both_untrusted`（`needs_main_vision:true`）后才轮到主代理。允许主代理 ViewImage 的情况仅：① 子代理回报 `vision_unavailable` 且 OCR 存疑；② `race_wait` 返回 `both_untrusted` 且 `needs_main_vision:true`。**子代理尚未启动、仍在运行、或没有明确报告存疑/不可用时，主代理一律禁止 ViewImage。`timeout`、`needs_main_vision:false`、OCR 有 issue、`event:"launch_vision"`、`autoread_ready:false`、单独 `vision_uncertain:true` 都不是直接看图的理由；子代理超时未回也绝不可以自己看图，应继续等或向用户报告未确认。** 只有 `autoread_ready:true` 才算 OCR 可信；不得抢跑整本 ViewImage。`trusted` 非 true 或预校验不过的 vision 不触发 `vision_ready`。被 stop 后迟到的 reading 不采信。子代理只做 ViewImage + 写 reading/unavailable；禁安装依赖、运行 Python/OCR、联网、遍历目录。
+**冷启动例外**：§0c 的 `vision_first` 路径没有启动 OCR；`race_wait` 返回 `both_untrusted` 或 `vision_unavailable` 即允许按同法由主代理查看已有 `viewed_images`/request 候选，仍须同一路径最多一次、不许 PIL 重造；`timeout` 不是许可。
 **裁决复用已有图（硬门）**：`both_untrusted` 的 `viewed_images` 已带子代理看过的原路径（若为空/不可读，才可补看 `vision/request.json` 已列出的原候选图）。允许看图时直接 ViewImage 这些已有路径，**同一路径最多一次**（一般 ≤1 张）；**禁止用 PIL 重造裁剪/旋转/放大图**。若 uncertain 的 issue 是 `missing_rows`/`missing_page`/裁切缺页等源图缺失，直接 `reading_submit --reading <vision_reading>` 按 blocking issue 提交，不再复看。
 
 ## 3. 读数：优先 autoread；否则 stdin 提交（不写 reading 文件）
@@ -125,7 +136,7 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 
 ## 4. 确认（硬门禁）
 
-1. 直接把 `reading_submit --show-review` 返回的表格和 issues 给用户，明确问是否按当前结果确认/绘制；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。
+1. 直接把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的表格和 issues 给用户，明确问是否按当前结果确认/绘制；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。
 2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`。
 3. 用户给更正：按其原话写 patch → `apply_corrections.py --input <saved_to> --patch <patch.json> --config <cfg>`。动作：`set_point`（x/y/page/point_id/converted_x/converted_y）、`add_point`（parcel_id/point_id/after_point_id/x/y/page）、`delete_point`、`dismiss_issue`。产生新 revision + diff + 新 review_token；自动重算面积、重验几何 issue，并复核重复点号/面积差等指标；用返回 markdown 重新展示并**再次确认**；旧 token 返回 `STALE_REVIEW_RESULT`。更正后旧预授权失效。
 4. 用户指定宗地：`result_select.py --input <saved_to> --parcel '<条件>' --config <cfg>` 生成独立 scope；仍展示确认；不继承父预授权。
@@ -140,6 +151,7 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 
 - draw 校验 token 与 current revision（或用户预授权且无未决 issue）；失败退出码 1、`ok:false`。通过后先写确认回执再绘图。FILEDIA 两次恢复失败也会 ok:false（不会报成功）。
 - 默认输出到工作区 `<artifact_base>.dwg` + `.dxf`；红线闭合，图层 `arch-site`（色 1）、线型 `ACAD_ISO05W100`；`swapXY=true` 时 CAD x=表 Y、CAD y=表 X。无 AutoCAD 时 OCR/复核/CSV 正常；draw 返回 `autocad.state=not_found`。
+- 用户只说“保存 CSV”且未给路径：直接写会话工作区 `<原文件名去扩展名>.csv`（成功才 `present_files`）；CSV 导出不需要先 `confirm_result`。
 
 ## 6. AutoCAD 状态
 
@@ -151,6 +163,7 @@ WorkBuddy 的 Shell 是 bash；下面的命令示例按 bash 语法给出，`<py
 ## 7. 缓存 / 范围 / 排错
 
 - 缓存键 `input_sha256 + scope`（full、pages:<0-based>、parcel:<ids>）；`latest.json` 只指用户确认过的 full 结果；revision 文件永不覆盖，确认只对当前 revision/token 有效；`--out` 拒绝覆盖已有文件。
+- 单文件优先入口是 §0 的 Bash 快查：`wb_cache_lookup.sh` 用 WorkBuddy 自带 Python 跑 `ocr_job.py lookup`（标准库，无需 venv），命中 stdout 直接打印整表 + `REVIEW_TOKEN`（不建 job、不渲染页图、不启动 OCR/子代理）。未命中后已初始化走 §1 A 的 `prepare --show-review`（命中直接回表；未命中才准备页图）。仅快查报 `workbuddy_python_not_found` 才用 PowerShell 兜底：`wb_cache_lookup.ps1 -ShowReview` 回 JSON `cache_hit:true`+`review_path`，用 Bash `cat "<review_path>"` 读 UTF-8 文件（PowerShell 工具会吞空行，不能直接复制其文本）。`prepare` 不带 `--show-review` 时仍输出原 JSON，`batch_job.py` 流程不变。
 - `ok:false` 才是请求级失败：把 error/hint 告诉用户。`ok:true` 但 `needs_correction` 是待核对草稿，别丢。
 - 数据在 `outputDir`（安装默认 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\objects`）：`jobs/<job_id>/`（state.json、vision/...）、`evidence/<sha12>-<scope>/`（evidence.json、pages/page-NNN.png）、`sources/<sha12>-<原文件名>`（按完整 sha 去重的输入副本）、`index/{current,confirmed}/`、`confirmations/`、`readings/`。初稿 `<artifact_base>.json`，更正 `<artifact_base>-rNN.json`；CSV/DWG/DXF 默认写会话工作区或 `--deliver-dir`。
 - 日志在 `logDir`（安装默认同级的 `logs`）：`activity.log`（成功一行）；严重错误才写 `draw_dwg.log`、`draw_dwg_accore.log`、`autocad-preflight.log`、`upgrade.log`。

@@ -119,13 +119,25 @@ def _probe_accore(cfg, st):
     return status.get('candidates') or st.get('accoreConsoleCandidates') or []
 
 
+def _has_preservable_accore(cfg, st):
+    """Whether --preserve-accore has a current choice worth keeping without a scan."""
+    state = str(st.get('accoreConsoleState') or '')
+    if state == 'needs_choice' and (st.get('accoreConsoleCandidates') or []):
+        return True
+    exe = str(cfg.get('accoreConsoleExe') or '').strip()
+    return bool(state == 'selected' and exe and Path(exe).is_file())
+
+
 def cmd_probe(cfg, args):
     st = _state(cfg)
     if args.force_host or not st.get('hostProbeDone'):
         _probe_host(cfg, st)
-    # Explicit `first_run.py probe` re-discovers by default.  The installer uses
-    # --preserve-accore so an upgrade/reinstall keeps a valid user selection.
-    sync_accoreconsole(cfg, save=False, force=not getattr(args, 'preserve_accore', False))
+    # Explicit probe re-discovers by default.  The installer uses --preserve-accore
+    # so an upgrade/reinstall keeps a CURRENT valid selection or a pending choice;
+    # not_found/unknown/invalid choices must still be re-discovered (e.g. after the
+    # user installs AutoCAD later or repairs a deleted venv).
+    preserve = bool(getattr(args, 'preserve_accore', False)) and _has_preservable_accore(cfg, st)
+    sync_accoreconsole(cfg, save=False, force=not preserve)
     _recompute(st)
     _save_config(cfg)
     _emit(cfg, st)

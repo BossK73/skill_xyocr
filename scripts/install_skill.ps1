@@ -11,7 +11,8 @@ param(
     [switch]$RecreateVenv,
     [string]$AccoreConsoleExe = '',
     [switch]$SkipDependencies,
-    [switch]$SkipCopy
+    [switch]$SkipCopy,
+    [switch]$BootstrapOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,7 +65,7 @@ $cfgPath = Join-Path $SkillDir 'config.json'
 $versionFile = Join-Path $scriptDir 'VERSION'
 $installVersion = ''
 if (Test-Path -LiteralPath $versionFile) { $installVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim() }
-if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.2' }
+if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.3' }
 $existingConfig = $null
 if (Test-Path -LiteralPath $cfgPath) {
     try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -152,6 +153,7 @@ if (-not $SkipDependencies) {
     }
     if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
     Write-Host ('[xyocr] venv Python: ' + (& $venvPython --version 2>$null))
+    if (-not $BootstrapOnly) {
     $lockProject = Join-Path $scriptDir 'pyproject.toml'
     $lockFile = Join-Path $scriptDir 'uv.lock'
     if (-not (Test-Path -LiteralPath $lockProject)) { throw ('uv lock project missing: ' + $lockProject) }
@@ -164,6 +166,7 @@ if (-not $SkipDependencies) {
         if ($LASTEXITCODE -ne 0) { throw 'uv sync --locked failed' }
     } finally {
         if ([string]::IsNullOrEmpty($previousProjectEnv)) { Remove-Item Env:UV_PROJECT_ENVIRONMENT -ErrorAction SilentlyContinue } else { $env:UV_PROJECT_ENVIRONMENT = $previousProjectEnv }
+    }
     }
 }
 if (-not (Test-Path -LiteralPath $venvPython)) { throw ('venv python not found: ' + $venvPython) }
@@ -186,7 +189,7 @@ if (Test-Path -LiteralPath $rapidOcrRoot) {
     $leftSkillMd = @(Get-ChildItem -LiteralPath $rapidOcrRoot -Recurse -File -Filter 'SKILL.md' -ErrorAction SilentlyContinue)
     if ($leftSkillMd.Count -gt 0) { throw ('rapidocr still contains SKILL.md after cleanup: ' + $leftSkillMd[0].FullName) }
 }
-if (-not $SkipDependencies) {
+if ((-not $SkipDependencies) -and (-not $BootstrapOnly)) {
     $checkScript = Join-Path $scriptDir 'upgrade_migrate.py'
     if ((Test-Path -LiteralPath $checkScript) -and (Test-Path -LiteralPath (Join-Path $scriptDir 'uv.lock'))) {
         $venvCheckText = & $venvPython $checkScript check-venv --lock (Join-Path $scriptDir 'uv.lock')
@@ -208,7 +211,9 @@ if (-not $SkipDependencies) {
         }
     }
 }
-& $venvPython -c "import importlib.metadata as md, rapidocr, pypdfium2, numpy, PIL, openpyxl, psutil; print('xyocr deps OK', rapidocr.__version__, md.version('pypdfium2'), numpy.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
+if (-not $BootstrapOnly) {
+    & $venvPython -c "import importlib.metadata as md, rapidocr, pypdfium2, numpy, PIL, openpyxl, psutil; print('xyocr deps OK', rapidocr.__version__, md.version('pypdfium2'), numpy.__version__)"; if ($LASTEXITCODE -ne 0) { throw 'xyocr dependency verification failed' }
+}
 foreach ($req in @('ocr_evidence.py','ocr_job.py','reading_submit.py','upgrade_migrate.py','install_manifest.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $scriptDir $req))) { throw ('required release file missing: ' + $req) }
 }
@@ -364,6 +369,24 @@ $cfgPath = Join-Path $SkillDir 'config.json'
 [IO.File]::WriteAllText($cfgPath, $cfgText + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ('[xyocr] config written: ' + $cfgPath)
 if ($null -ne $existingConfig) { Write-Host '[xyocr] existing config fields preserved on upgrade.' }
+if ($BootstrapOnly) {
+    $uv = Find-Uv $UvExe
+    if (-not $uv) { throw 'uv not found for bootstrap rendering dependencies' }
+    $lockReq = Join-Path $scriptDir 'requirements.lock.txt'
+    $renderReqs = @(Get-Content -LiteralPath $lockReq -Encoding UTF8 | Where-Object { $_ -match '^(pypdfium2|pillow)==' })
+    if ($renderReqs.Count -ne 2) { throw ('minimal rendering dependencies missing from requirements.lock.txt: ' + $renderReqs.Count) }
+    Write-Host '[xyocr] bootstrap: installing locked rendering dependencies (pypdfium2, pillow) ...'
+    & $uv pip install --python $venvPython --no-deps --offline @renderReqs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host '[xyocr] offline wheel cache miss; retrying rendering dependencies online ...'
+        & $uv pip install --python $venvPython --no-deps @renderReqs
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'bootstrap rendering dependency install failed' }
+    & $venvPython -c "from PIL import Image; import pypdfium2; print('xyocr render deps OK')"
+    if ($LASTEXITCODE -ne 0) { throw 'bootstrap rendering dependency verification failed' }
+    Write-Host ('[xyocr] BOOTSTRAP_OK version=' + $installVersion)
+    exit 0
+}
 $migrateScript = Join-Path $SkillDir 'scripts\upgrade_migrate.py'
 $newManifestPath = Join-Path $SkillDir 'scripts\install_manifest.json'
 $firstRunScript = Join-Path $SkillDir 'scripts\first_run.py'

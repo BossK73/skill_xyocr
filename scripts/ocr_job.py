@@ -169,13 +169,64 @@ def autoread_ready_from_evidence(ev):
         return False, type(exc).__name__ + ': ' + str(exc)[:300]
 
 
+def cached_review_text(doc):
+    """Render a cache-hit result exactly like review_result.py's full view.
+
+    Used by `prepare --show-review` only after lookup() found a validated current
+    result.  It reads and formats the existing document; it never renders pages
+    and never starts an OCR/vision job.  The table and REVIEW_TOKEN are the same
+    ones the user would see from `review_result.py --input <saved_to>`.
+    """
+    from artifact_store import review_token
+    from review_result import build_markdown
+    from review_state import refresh_review_state
+    refresh_review_state(doc)
+    return build_markdown(doc) + "\n\nREVIEW_TOKEN=" + review_token(doc)
+
+
+def cmd_lookup(cfg, args):
+    """Stdlib-only result-cache lookup for the pre-initialization fast path.
+
+    This command never renders pages, creates a job, or touches the venv.  It
+    accepts a missing config (the default RuntimeDataDir is used) so WorkBuddy's
+    bundled Python can check the cache before the venv Python exists.
+    """
+    from ocr_call_helpers import detect_mime, parse_page_spec
+    f = Path(args.file).expanduser()
+    if not f.is_file():
+        return {"ok": False, "error": "input file not found: " + str(f)}
+    data = f.read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    mime, kind = detect_mime(f, data, None)
+    if not kind:
+        return {"ok": False, "error": "unsupported file type: " + str(f.suffix)}
+    selected = parse_page_spec(args.page) if args.page else None
+    if kind != "pdf" and selected is not None:
+        return {"ok": False, "error": "--page only applies to PDF"}
+    scope = _scope_request(selected)
+    hit = None if getattr(args, "force", False) else lookup(Path(cfg["outputDir"]), sha, scope, cfg)
+    out = {"ok": True, "cache_hit": bool(hit), "scope_key": scope_key(scope),
+           "config_exists": bool(cfg.get("_configPath")),
+           "pythonExeExists": bool(cfg.get("pythonExe") and Path(str(cfg["pythonExe"])).is_file()),
+           "hostProbeDone": bool((cfg.get("firstRunState") or {}).get("hostProbeDone"))}
+    if hit:
+        doc = hit["doc"]
+        out.update({"cache_tier": hit["tier"], "saved_to": hit["path"], "result_json": hit["path"],
+                    "review_token": doc.get("review_token"), "review_state": doc.get("review_state"),
+                    "point_count": len(doc.get("points") or []),
+                    "parcel_count": len(doc.get("parcels") or []),
+                    "revision": doc.get("revision", 0)})
+    return out
+
+
 def cmd_prepare(cfg, args):
     from ocr_call_helpers import detect_mime, parse_page_spec
-    try:
-        from service_ctl import sync_accoreconsole
-        sync_accoreconsole(cfg, save=True)
-    except Exception:
-        pass
+    if not getattr(args, "skip_accore_sync", False):
+        try:
+            from service_ctl import sync_accoreconsole
+            sync_accoreconsole(cfg, save=True)
+        except Exception:
+            pass
     f = Path(args.file).expanduser()
     if not f.is_file():
         return {"ok": False, "error": "input file not found: " + str(f)}
@@ -195,7 +246,7 @@ def cmd_prepare(cfg, args):
         return {"ok": False, "error": "--page only applies to PDF"}
     scope = _scope_request(selected)
     out_dir = Path(cfg["outputDir"]); out_dir.mkdir(parents=True, exist_ok=True)
-    if not args.force:
+    if not args.force and not getattr(args, "skip_cache_lookup", False):
         hit = lookup(out_dir, sha, scope, cfg)
         if hit:
             doc = hit["doc"]
@@ -1164,6 +1215,22 @@ def main(argv=None):
     p = sub.add_parser("prepare", aliases=["start"]); p.add_argument("file"); p.add_argument("--type", choices=["pdf", "image"], default=None);
     p.add_argument("--config", default=None); p.add_argument("--page", default=None);
     p.add_argument("--force", action="store_true")
+    p.add_argument("--show-review", action="store_true",
+                   help="on a result-cache hit print the full review markdown + REVIEW_TOKEN instead of JSON")
+    p.add_argument("--skip-accore-sync", action="store_true",
+                   help="skip accoreconsole state sync (cold-start lookup before host probe)")
+    p.add_argument("--vision-first", action="store_true",
+                   help="mark a miss as vision-first while OCR dependencies are still installing")
+    p.add_argument("--skip-cache-lookup", action="store_true",
+                   help="a standalone lookup for this input/scope already missed; skip repeating result lookup")
+    l = sub.add_parser("lookup")
+    l.add_argument("file"); l.add_argument("--config", default=None); l.add_argument("--page", default=None)
+    l.add_argument("--force", action="store_true"); l.add_argument("--show-review", action="store_true")
+    l.add_argument("--review-out", default=None,
+                   help="with --show-review, write UTF-8 review text here and return review_path JSON")
+    l.add_argument("--env-check", action="store_true",
+                   help="on a cache hit, run the quick dependency-completeness check")
+    l.add_argument("--output-dir", default=None, help="objects dir override for config-free lookup")
     for name in ("status", "cancel", "run"):
         q = sub.add_parser(name); q.add_argument("job_id"); q.add_argument("--config", default=None)
     q = sub.add_parser("launch"); q.add_argument("job_id"); q.add_argument("--config", default=None)
@@ -1179,8 +1246,65 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         from service_ctl import load_config, default_config_path
-        cfg = load_config(args.config or default_config_path())
-        if args.cmd in ("prepare", "start"): out = cmd_prepare(cfg, args)
+        cfg_path = args.config or default_config_path()
+        if args.cmd == "lookup" and not Path(str(cfg_path)).expanduser().is_file():
+            # SkillDir-custom aware: RuntimeDataDir defaults to the sibling of SkillDir.
+            cfg = {"outputDir": str(Path(__file__).resolve().parent.parent.parent / ".xyocr-data" / "objects")}
+        else:
+            cfg = load_config(cfg_path)
+        if args.cmd == "lookup" and getattr(args, "output_dir", None):
+            cfg["outputDir"] = str(Path(args.output_dir).expanduser())
+        if args.cmd == "lookup":
+            out = cmd_lookup(cfg, args)
+            if getattr(args, "show_review", False) and out.get("cache_hit"):
+                review_text = cached_review_text(read_json(out["saved_to"]))
+                if getattr(args, "env_check", False):
+                    try:
+                        from readiness import quick_readiness
+                        q = quick_readiness(cfg)
+                        out["env_ready"] = bool(q.get("envReady"))
+                        out["ocr_ready"] = bool(q.get("imageReady"))
+                        out["pdf_ready"] = bool(q.get("pdfReady"))
+                        out["missing_modules"] = q.get("missingModules") or []
+                        out["missing_models"] = q.get("missingModels") or []
+                    except Exception as exc:
+                        out["env_ready"] = None
+                        out["env_check_error"] = type(exc).__name__ + ": " + str(exc)
+                review_out = getattr(args, "review_out", None)
+                if not review_out:
+                    print(review_text)
+                    if out.get("env_ready") is False:
+                        # Machine-readable footer for the Skill: do not send this line to
+                        # the user; start the background install and then show the table.
+                        print()
+                        print("XYOCR_ENV_NOT_READY: " + json.dumps(
+                            {"missing_modules": out.get("missing_modules") or [],
+                             "missing_models": out.get("missing_models") or []}, ensure_ascii=False))
+                    return 0
+                # WorkBuddy's PowerShell tool collapses blank lines in stdout, which
+                # destroys Markdown tables.  Write exact text to UTF-8 and let the
+                # caller cat it with Bash; the JSON response only carries the path.
+                rp = Path(review_out).expanduser()
+                rp.parent.mkdir(parents=True, exist_ok=True)
+                rp.write_text(review_text + "\n", encoding="utf-8", newline="\n")
+                out["review_path"] = str(rp.resolve())
+        elif args.cmd in ("prepare", "start"):
+            out = cmd_prepare(cfg, args)
+            if getattr(args, "show_review", False) and out.get("cache_hit"):
+                print(cached_review_text(read_json(out["saved_to"])))
+                return 0
+            if getattr(args, "vision_first", False) and not out.get("cache_hit"):
+                out["vision_first"] = True
+            if out.get("ok") and not out.get("cache_hit"):
+                try:
+                    from readiness import probe_readiness
+                    r = probe_readiness(cfg)
+                    out["ocr_ready"] = bool(r.get("imageReady"))
+                    if not out["ocr_ready"]:
+                        out["missing_models"] = r.get("missingModels") or []
+                        out["missing_modules"] = [k for k, v in (r.get("modules") or {}).items() if not v]
+                except Exception:
+                    out["ocr_ready"] = None
         elif args.cmd == "status": out = cmd_status(cfg, args)
         elif args.cmd == "wait": out = cmd_wait(cfg, args)
         elif args.cmd == "cancel": out = cmd_cancel(cfg, args)

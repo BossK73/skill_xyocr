@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Contract test for the 1.2.2 OCR token evidence layer (no OCR inference, no network)."""
+"""Contract test for the 1.2.3 OCR token evidence layer (no OCR inference, no network)."""
 from __future__ import annotations
 import json
 import os
@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import xyocr_test_temp  # build-stage Windows temp-dir fix (not shipped)
 import ocr_evidence
 import ocr_models
 from ocr_contract import EVIDENCE_SCHEMA, READING_SCHEMA_VERSION
