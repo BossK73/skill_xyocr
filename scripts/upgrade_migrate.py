@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Safe 1.0.x/1.1.0 -> 1.2.1 upgrade migration (called by install_skill.ps1).
+"""Safe 1.0.x/1.1.0 -> 1.2.2 upgrade migration (called by install_skill.ps1).
 
 Deletes only files owned by legacy release snapshots (or a previous install manifest)
 that are absent from the new install manifest.  Never touches config user data, logs,
@@ -118,7 +118,7 @@ def cleanup_files(skill_dir, new_manifest_path, old_manifest_path=None, legacy_s
             "new_file_count": len(new_files), "old_owned_count": len(old_owned)}
 
 
-def migrate_config(config_path, old_config_path=None, new_version="1.2.1"):
+def migrate_config(config_path, old_config_path=None, new_version="1.2.2"):
     cfgp = Path(config_path)
     if not cfgp.is_file():
         return {"migrated": False, "reason": "config missing"}
@@ -303,7 +303,7 @@ def main(argv=None):
     p.add_argument("--legacy-snapshot", default="")
     p.add_argument("--config", required=True)
     p.add_argument("--old-config", default="")
-    p.add_argument("--install-version", default="1.2.1")
+    p.add_argument("--install-version", default="1.2.2")
     p.add_argument("--log-dir", default="")
     q = sub.add_parser("cleanup-models")
     q.add_argument("--old-config", required=True)

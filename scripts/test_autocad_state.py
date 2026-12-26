@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -121,6 +122,22 @@ def main():
             assert Path(cfg["_configPath"]).read_text(encoding="utf-8") == before
         finally:
             service_ctl.accoreconsole_candidates = real
+
+        # The deep scan must stay out of protected Windows metadata directories.
+        # Entering $Extend makes WorkBuddy's sandbox log unmapped denials and
+        # append a scary-but-harmless interception notice despite exit code 0.
+        sr = td / 'scanroot'
+        (sr / 'AutoCAD 2024').mkdir(parents=True)
+        good = sr / 'AutoCAD 2024' / 'accoreconsole.exe'
+        good.write_bytes(b'MZ fake')
+        (sr / '$Extend' / '$Reparse' / '$R').mkdir(parents=True)
+        (sr / '$Extend' / '$Reparse' / '$R' / 'accoreconsole.exe').write_bytes(b'MZ fake')
+        (sr / 'System Volume Information').mkdir()
+        (sr / 'System Volume Information' / 'accoreconsole.exe').write_bytes(b'MZ fake')
+        found = []
+        service_ctl._walk_find(sr, 64, time.time() + 5, found.append)
+        assert str(good) in found, found
+        assert not any('$extend' in f.lower() or 'system volume information' in f.lower() for f in found), found
 
         # A forced preflight starts with a cleared gate; timeout/exception leaves it false.
         import first_run

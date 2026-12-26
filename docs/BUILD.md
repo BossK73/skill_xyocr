@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 - 资源与许可证在技能目录内：scripts/、third_party_notices/、根级许可证。
 - flat zip：根层直接 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，无外层 xyocr/。
 - 总大小 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验。
-- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.1）。
+- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.2）。
 
 ## 源 → 包映射
 
@@ -69,7 +69,7 @@ build_skill.py 只从以下来源收集：
 - 生成测试集：scripts\generate_tests.py → tests\files + manifest.json + coverage_matrix.csv（1.2.0 数据未变）；scripts\generate_degraded_tests.py → tests\degraded\（模糊×透视交叉复合 55 case，详见 docs\TEST.md）。旧 tests\orientation 已随 orientation parser 退场删除。
 - 离线测试：scripts\run_tests.py → logs\tests\...；单元测试见 docs\TEST.md。
 - 生成 DWG 模板：scripts\generate_dwg_template.ps1 → assets\empty_r2010.dwg（需要本机 AutoCAD COM；改模板后重跑 build_skill.py 才能更新 scripts\empty_r2010.dwg）。
-- 安装：解压 flat zip，运行 scripts\install_skill.ps1（默认 InstallRoot=SkillDir；-VenvDir/-ModelDir 可另指）；见 docs\DEPLOYMENT.md。
+- 安装：解压 flat zip，运行 scripts\install_skill.ps1（默认 InstallRoot=SkillDir；-VenvDir/-ModelDir/-RuntimeDataDir 可另指，后者的 logs/objects 默认在 SkillDir 上级的 .xyocr-data）；见 docs\DEPLOYMENT.md。
 - 生成 logo：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File logo\scripts\build_avatar.ps1`；输出 logo\build\xyocr-avatar-1536.png 与 logo\xyocr-avatar-512.png，仅后者进包；日志写 logs\logo_build.log。
 
 ## 修改流程

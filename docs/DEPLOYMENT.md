@@ -1,4 +1,4 @@
-# xyocr 1.2.1 部署与升级说明
+# xyocr 1.2.2 部署与升级说明
 
 本文只讲安装、升级与首次运行前准备；识别、读数、确认、绘图流程以 `SKILL.md` 为准。
 
@@ -20,6 +20,7 @@ $kit = '<解压后的 flat 发行目录>'
 ```
 
 - 默认：`SkillDir=%USERPROFILE%\.workbuddy\skills\xyocr`，`InstallRoot=SkillDir`，`VenvDir=<InstallRoot>\venv`，`ModelDir=<InstallRoot>\models\ppocrv6`；后两者可另指省空间。其它参数：`-PythonVersion`、`-UvExe`、`-UvPythonDir`、`-RecreateVenv`、`-SkipDependencies`、`-SkipCopy`、`-AccoreConsoleExe <path>`。
+- `-RuntimeDataDir` 默认 `%USERPROFILE%\.workbuddy\skills\.xyocr-data`，它的 `logs\`、`objects\` 是 `config.json` 的默认 `logDir`、`outputDir`（可另指）。它们在技能目录外，避免运行写入影响 WorkBuddy 对技能内容的判定；升级沿用 `config.json` 里已有的 `logDir`/`outputDir`。
 - 安装器按 `scripts\install_manifest.json` 白名单复制到 stage（不整目录拷贝），校验每个文件 size+sha256，并断言 stage 文件集合严格等于 manifest；齐全后才覆盖 `SkillDir`。关键步骤（迁移、probe、models、cleanup-models、prepare-ocr）任一退出码非零立即抛错，不会打印 `INSTALL_OK`。
 - 安装器做事：建 venv 并锁定同步 → 删除 `rapidocr/models/lite` 与整棵 `rapidocr/_skills`，断言 `rapidocr` 下无 `SKILL.md`，并核对 venv 无 lock 外旧包 → staged 复制并按旧 manifest / 1.0.3+1.1.0 快照清旧自有文件 → 写并迁移 `config.json` → `first_run.py probe --preserve-accore` → `first_run.py models` → 验证新模型后才 `cleanup-models` → `prepare-ocr`。
 - 保留 `config.json`、`logs`、`objects`、`venv`、`models` 和用户自定义文件；旧模型只按旧配置可归因的名称在旧 modelDir 内清理（深度 ≤3，不整删目录）。升级记录写 `<logDir>\upgrade.log`。
@@ -54,7 +55,7 @@ $py = (Get-Content $cfg -Raw | ConvertFrom-Json).pythonExe
 ## 安装目录
 
 - 发行目录 SkillDir：`SKILL.md`、`DEPLOYMENT.md`、`README.md`、`LICENSE`、`NOTICE`、`THIRD_PARTY_INVENTORY.csv`、`xyocr-avatar-512.png`、`third_party_notices/`、`scripts/`。
-- 运行数据 InstallRoot（默认=SkillDir）：`config.json`、`logs/`、`objects/`、`venv/`、`models/ppocrv6/`、可选 `prepareStatus.json`。
+- 运行数据：`InstallRoot`（默认=SkillDir）下为 `config.json`、`venv/`、`models/ppocrv6/`、可选 `prepareStatus.json`；默认 `logDir`、`outputDir` 是 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\logs` 与同级的 `objects`（`-RuntimeDataDir` / 既有 config 优先级照旧）。
 
 ## 安装排错
 

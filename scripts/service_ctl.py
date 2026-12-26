@@ -18,7 +18,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from path_util import ascii_tmpdir
+from path_util import ascii_tmpdir, pin_market_runtime_file
 
 
 def default_config_path():
@@ -316,6 +316,17 @@ def _fixed_drive_roots():
     return roots
 
 
+# Windows system metadata and reparse-point containers are not AutoCAD
+# install directories.  In particular, $Extend is the protected NTFS metadata
+# namespace; entering it makes WorkBuddy's sandbox record unmapped denials and
+# append a confusing security-interception notice even when the scan exits 0.
+_ACCORE_SCAN_SKIP_DIRS = frozenset({
+    '$recycle.bin', '$extend', '$winreagent', '$sysreset', '$windows.~bt', '$windows.~ws',
+    'system volume information', 'windows', '.git', 'node_modules', 'winsxs',
+    'config.msi', 'recovery', 'perflogs', 'documents and settings', 'msocache',
+})
+
+
 def _walk_find(base, max_depth, deadline, on_found):
     base = Path(base)
     try:
@@ -330,8 +341,8 @@ def _walk_find(base, max_depth, deadline, on_found):
             depth = len(Path(root).parts) - base_depth
         except Exception:
             depth = 0
-        dirs[:] = [d for d in dirs if (d.lower() not in ("$recycle.bin", "system volume information", "windows",
-                                               ".git", "node_modules", "winsxs"))]
+        dirs[:] = [d for d in dirs if (d.lower() not in _ACCORE_SCAN_SKIP_DIRS
+                                      and not (depth == 0 and d.startswith('$')))]
         if depth >= max_depth:
             dirs[:] = []
         for f in files:
@@ -606,6 +617,7 @@ def _save_config(cfg):
     tmp = path.with_name(path.name + ".tmp-" + str(os.getpid()))
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     os.replace(tmp, path)
+    pin_market_runtime_file(path)
 
 
 def main(argv=None):

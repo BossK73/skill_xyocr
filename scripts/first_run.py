@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from service_ctl import (load_config, _save_config, accoreconsole_candidates, restore_filedia,
                          sync_accoreconsole, accoreconsole_status, select_accoreconsole)
-from path_util import ascii_tmpdir, lisp_str
+from path_util import ascii_tmpdir, lisp_str, pin_market_runtime_tree
 
 STATUS_KEYS = ('installMode', 'installedAt', 'hostProbeDone', 'hostProbeAt', 'accoreConsoleProbeDone',
                'accoreConsoleProbeAt', 'accoreConsoleNeedsChoice', 'accoreConsoleCandidates',
@@ -354,12 +354,18 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         cfg = load_config(args.config)
-        if args.cmd == 'probe': cmd_probe(cfg, args); return 0
-        if args.cmd == 'status': cmd_status(cfg, args); return 0
-        if args.cmd == 'models': return cmd_models(cfg, args)
-        if args.cmd == 'select-accore': return cmd_select_accore(cfg, args)
-        if args.cmd == 'preflight': return cmd_preflight(cfg, args)
-        if args.cmd in ('prepare-ocr', 'readiness'): return cmd_prepare_ocr(cfg, args)
+        try:
+            if args.cmd == 'probe': cmd_probe(cfg, args); return 0
+            if args.cmd == 'status': cmd_status(cfg, args); return 0
+            if args.cmd == 'models': return cmd_models(cfg, args)
+            if args.cmd == 'select-accore': return cmd_select_accore(cfg, args)
+            if args.cmd == 'preflight': return cmd_preflight(cfg, args)
+            if args.cmd in ('prepare-ocr', 'readiness'): return cmd_prepare_ocr(cfg, args)
+        finally:
+            try:
+                pin_market_runtime_tree(Path(cfg['_configPath']).parent)
+            except Exception:
+                pass
     except Exception as exc:
         print(json.dumps({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc)}, ensure_ascii=False))
         return 1

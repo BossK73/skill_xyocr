@@ -1,4 +1,4 @@
-# xyocr 1.2.1 测试指南（构建阶段，不入发行包）
+# xyocr 1.2.2 测试指南（构建阶段，不入发行包）
 
 当前版本已移除坐标解析器。`run_tests.py` 只做 **OCR token 证据的坐标数值召回**：对每个合成 case 渲染页图、运行 RapidOCRLite，检查 evidence 的 token 数字是否包含期望 x/y（容差 0.0005）。点对语义由模型 reading_submit 与离线单测校验；不再判断点号/宗地/跨页结构。
 
@@ -18,7 +18,8 @@ $py = '<venv>\Scripts\python.exe'
 $w  = '<repo>'
 foreach ($t in 'test_reading_workflow.py','test_autocad_state.py','test_upgrade_compat.py',
                 'test_ocr_engine_contract.py','test_cache_versioning.py','test_ocr_job_protocol.py',
-                'test_auto_reading.py','test_readiness.py','test_privacy_audit.py','test_degraded_dataset.py') {
+                'test_auto_reading.py','test_readiness.py','test_privacy_audit.py','test_degraded_dataset.py',
+                'test_security_review_regression.py','test_background_notification_contract.py','test_market_mtime.py') {
   & $py "$w\scripts\$t"; if ($LASTEXITCODE -ne 0) { throw "FAILED $t" }
 }
 ```
@@ -28,13 +29,16 @@ foreach ($t in 'test_reading_workflow.py','test_autocad_state.py','test_upgrade_
 - `test_reading_workflow.py`：reading 校验 → 复核 → 更正 → 确认回执 → scope 缓存 → 子集失效；几何自相交/重复顶点/凹多边形、平移不变性；预授权只绑定当前 scope/revision/token；`--out` 不覆盖、input_sha256 格式；重复 parcel id；user_coords order（乱序排序/重复/缺号/非整数）；`review_result --limit` 不得发可绘图 token。
 - `test_auto_reading.py`：合并 XY、X/Y 分列（反序表头）、面积/边长串排除、坏行/未消费 token/缺页/多表 fail-closed；跨页同名续接、不同名拆宗、同页多表拒绝；置信度阈值（0.90 边界、混合、点号置信度）；autoread 成功/失败 CLI。
 - `test_ocr_job_protocol.py`：prepare/run、取消真实 `run <job_id>` worker 与外来 pid、tokens/stop-vision/trusted 门控、迟到 reading、batch 状态；rotate-retry 保留 issue；by_key 缓存版本门与 `--force` 孤儿 job；`cmd_run` 自动旋转 + 2× LANCZOS 放大插值；`launch` 仅 deprecated 空回执，受管后台 `run` → `wait-trusted` 握手（见 pid→ocr_trusted、无 pid 到 startup grace→ocr_not_started、心跳防误报、stalled 看门狗、safety timeout）；OCR 严格胜出门（`autoread_ready is True`）、双向停止、vision `evidence=None` 纯校验与置信度边界、`both_untrusted` 兜底及重试等待、缓存；`batch_job.py gate` 不启动 worker，`race-wait` select；`viewed_images` 透传；vision retry enhance。
-- `test_autocad_state.py`：AutoCAD 只读入口 sync、显式 probe 重扫、保留当前有效选择并纳入候选、needs_choice 不自动选、预检绑定与失败清门。
+- `test_autocad_state.py`：AutoCAD 只读入口 sync、显式 probe 重扫、保留当前有效选择并纳入候选、needs_choice 不自动选、预检绑定与失败清门；深扫跳过 `$Extend`、System Volume Information 等系统目录。
 - `test_upgrade_compat.py`：旧文件/旧配置迁移、清理范围限定 scripts/ 空父目录、新模型校验通过才清旧模型、rapidocr/_skills 清理、安装器失败门禁/BOM/白名单 probe 的静态断言。
 - `test_readiness.py`：imageReady / pdfReady；模块探测来自配置的 pythonExe 子进程。
 - `test_ocr_engine_contract.py`：模型 manifest、RapidOCRLite token 适配、evidence 结构。
 - `test_cache_versioning.py`：引擎/模型/DPI/reading schema 缓存契约。
 - `test_privacy_audit.py`：文档≤200 行，无本机路径/用户名/实测数字；README 保持抽象（无数字）；DEPLOYMENT 仅安装内容。
+- `test_security_review_regression.py`：锁定 1.2.1 触发 WorkBuddy 内容审查误报的旧措辞不再存在于 SKILL.md，并校验 1.2.2 版本元数据。
+- `test_background_notification_contract.py`：锁定 SKILL.md 的 TaskOutput 消费规则，覆盖单文件、批量及竞速各收尾路径，防止后台 OCR 完成通知在表格后另起回复。
 - `test_degraded_dataset.py`：降质集 sha256/继承/16 格/361 对/3 锚点（无 OCR）。
+- `test_market_mtime.py`：模拟 WorkBuddy 的 packageMtime/contentBaselineAt 判定；运行态/config 写入后 mtime 回拨到基线内，manifest 包文件（如 SKILL.md）保持可识别编辑；原子写和 select-accore 写 config 自动 pin；first_run probe 自动选中新 AutoCAD、运行时发现已选 AutoCAD 被卸载并清除选择、模拟 venv/models 重装的新文件也会 pin；子进程退出时 atexit 会 pin 新写入与 `__pycache__`；安装器默认 `logs`/`objects` 指向 `.xyocr-data`。
 
 ## OCR 数值召回基准
 

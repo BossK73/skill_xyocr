@@ -390,7 +390,7 @@ def _cmd_run_lifecycle(cfg, args, job_dir):
 def cmd_launch(cfg, args):
     """Deprecated compatibility stub: never starts a process or writes state."""
     return {"ok": False, "deprecated": True, "job_id": args.job_id,
-            "error": "1.2.1: launch removed; use WorkBuddy Bash run_in_background=true with ocr_job.py run",
+            "error": "1.2.2: launch removed; use WorkBuddy Bash run_in_background=true with ocr_job.py run",
             "hint": "ocr_job.py run <job_id> --config <cfg>"}
 
 

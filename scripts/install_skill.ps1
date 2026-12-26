@@ -4,6 +4,7 @@ param(
     [string]$ModelDir = '',
     [string]$VenvDir = '',
     [string]$SkillDir = '',
+    [string]$RuntimeDataDir = '',
     [string]$PythonVersion = '',
     [string]$UvExe = '',
     [string]$UvPythonDir = '',
@@ -55,11 +56,15 @@ function Assert-NativeSuccess {
 
 if ([string]::IsNullOrWhiteSpace($SkillDir)) { $SkillDir = Join-Path $env:USERPROFILE '.workbuddy\skills\xyocr' }
 $SkillDir = Resolve-Abs $SkillDir
+if ([string]::IsNullOrWhiteSpace($RuntimeDataDir)) { $RuntimeDataDir = Join-Path (Split-Path -Parent $SkillDir) '.xyocr-data' }
+$RuntimeDataDir = Resolve-Abs $RuntimeDataDir
+$LogDir = Join-Path $RuntimeDataDir 'logs'
+$ObjectDir = Join-Path $RuntimeDataDir 'objects'
 $cfgPath = Join-Path $SkillDir 'config.json'
 $versionFile = Join-Path $scriptDir 'VERSION'
 $installVersion = ''
 if (Test-Path -LiteralPath $versionFile) { $installVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim() }
-if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.1' }
+if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.2' }
 $existingConfig = $null
 if (Test-Path -LiteralPath $cfgPath) {
     try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -90,10 +95,11 @@ Write-Host ('[xyocr] installRoot: ' + $InstallRoot)
 Write-Host ('[xyocr] modelDir: ' + $ModelDir)
 Write-Host ('[xyocr] venvDir: ' + $VenvDir)
 Write-Host ('[xyocr] skillDir: ' + $SkillDir)
-foreach ($folderParent in @($InstallRoot, $ModelDir, $SkillDir, $VenvDir)) {
+Write-Host ('[xyocr] runtimeDataDir: ' + $RuntimeDataDir)
+foreach ($folderParent in @($InstallRoot, $ModelDir, $SkillDir, $VenvDir, $RuntimeDataDir)) {
     New-Item -ItemType Directory -Force -Path $folderParent | Out-Null
 }
-foreach ($sub in @('logs','objects')) { New-Item -ItemType Directory -Force -Path (Join-Path $InstallRoot $sub) | Out-Null }
+foreach ($sub in @($LogDir, $ObjectDir)) { New-Item -ItemType Directory -Force -Path $sub | Out-Null }
 
 $venvDir = $VenvDir
 $venvPython = Join-Path $venvDir 'Scripts\python.exe'
@@ -206,7 +212,7 @@ if (-not $SkipDependencies) {
 foreach ($req in @('ocr_evidence.py','ocr_job.py','reading_submit.py','upgrade_migrate.py','install_manifest.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $scriptDir $req))) { throw ('required release file missing: ' + $req) }
 }
-Write-Host '[xyocr] 1.2.1 evidence / reading / job modules present.'
+Write-Host ('[xyocr] ' + $installVersion + ' evidence / reading / job modules present.')
 
 $oldManifestTmp = Join-Path $env:TEMP ('xyocr-old-manifest-' + $PID + '.json')
 $oldConfigTmp = Join-Path $env:TEMP ('xyocr-old-config-' + $PID + '.json')
@@ -276,8 +282,8 @@ if ($null -ne $existingConfig) {
     $config.pythonExe = $venvPython
     $config.modelDir = $ModelDir
     $config.accoreConsoleExe = $AccoreConsoleExe
-    if (-not ($config.PSObject.Properties.Name -contains 'outputDir') -or [string]::IsNullOrWhiteSpace([string]$config.outputDir)) { $config | Add-Member -NotePropertyName outputDir -NotePropertyValue (Join-Path $InstallRoot 'objects') -Force }
-    if (-not ($config.PSObject.Properties.Name -contains 'logDir') -or [string]::IsNullOrWhiteSpace([string]$config.logDir)) { $config | Add-Member -NotePropertyName logDir -NotePropertyValue (Join-Path $InstallRoot 'logs') -Force }
+    if (-not ($config.PSObject.Properties.Name -contains 'outputDir') -or [string]::IsNullOrWhiteSpace([string]$config.outputDir)) { $config | Add-Member -NotePropertyName outputDir -NotePropertyValue $ObjectDir -Force }
+    if (-not ($config.PSObject.Properties.Name -contains 'logDir') -or [string]::IsNullOrWhiteSpace([string]$config.logDir)) { $config | Add-Member -NotePropertyName logDir -NotePropertyValue $LogDir -Force }
     if (-not ($config.PSObject.Properties.Name -contains 'firstRunState') -or $null -eq $config.firstRunState) { $config | Add-Member -NotePropertyName firstRunState -NotePropertyValue ([pscustomobject]@{}) -Force }
     $st = $config.firstRunState
     $st | Add-Member -NotePropertyName installMode -NotePropertyValue 'upgrade' -Force
@@ -310,8 +316,8 @@ if ($null -ne $existingConfig) {
         installRoot = $InstallRoot
         pythonExe = $venvPython
         modelDir = $ModelDir
-        outputDir = (Join-Path $InstallRoot 'objects')
-        logDir = (Join-Path $InstallRoot 'logs')
+        outputDir = $ObjectDir
+        logDir = $LogDir
         modelSource = 'ModelScope RapidAI/RapidOCR v3.10.0'
         cpuThreads = 0
         swapXY = $true
@@ -368,7 +374,7 @@ $oldConfigArg = Join-Path $env:TEMP ('xyocr-no-old-config-' + $PID + '.json')
 if (Test-Path -LiteralPath $oldManifestTmp) { $oldManifestArg = $oldManifestTmp }
 if (Test-Path -LiteralPath $oldConfigTmp) { $oldConfigArg = $oldConfigTmp }
 Write-Host '[xyocr] migrating legacy owned files and config ...'
-& $venvPython $migrateScript migrate --skill-dir $SkillDir --new-manifest $newManifestPath --old-manifest $oldManifestArg --config $cfgPath --old-config $oldConfigArg --install-version $installVersion --log-dir (Join-Path $InstallRoot 'logs')
+& $venvPython $migrateScript migrate --skill-dir $SkillDir --new-manifest $newManifestPath --old-manifest $oldManifestArg --config $cfgPath --old-config $oldConfigArg --install-version $installVersion --log-dir $LogDir
 Assert-NativeSuccess 'upgrade migration' $LASTEXITCODE
 
 Write-Host '[xyocr] probing host environment and accoreconsole candidates ...'
@@ -381,7 +387,7 @@ Assert-NativeSuccess 'model verification' $LASTEXITCODE
 
 if ((Test-Path -LiteralPath $migrateScript) -and (Test-Path -LiteralPath $oldConfigTmp)) {
     Write-Host '[xyocr] cleaning legacy PP-OCRv5 model entries after new-model verification ...'
-    & $venvPython $migrateScript cleanup-models --old-config $oldConfigTmp --new-config $cfgPath --log-dir (Join-Path $InstallRoot 'logs')
+    & $venvPython $migrateScript cleanup-models --old-config $oldConfigTmp --new-config $cfgPath --log-dir $LogDir
     Assert-NativeSuccess 'legacy model cleanup' $LASTEXITCODE
 }
 
@@ -393,7 +399,7 @@ if (Test-Path -LiteralPath $oldConfigTmp) { Remove-Item -LiteralPath $oldConfigT
 
 if ([string]::IsNullOrWhiteSpace($AccoreConsoleExe)) { Write-Host '[xyocr] accoreConsoleExe not supplied: the first on-demand OCR service start auto-detects the local AutoCAD path from its registry/common install dirs.' }
 Write-Host '[xyocr] Redline DWGs are always closed; multi-parcel inputs draw one separate closed polyline per parcel.'
-Write-Host '[xyocr] v1.2.1: OCR token evidence + model reading_submit, scope-aware review/confirm cache, host-managed background OCR job, AutoCAD state machine.'
+Write-Host ('[xyocr] v' + $installVersion + ': OCR token evidence + model reading_submit, scope-aware review/confirm cache, host-managed background OCR job, AutoCAD state machine.')
 Write-Host '[xyocr] INSTALL_OK'
 Write-Host '[xyocr] image-OCR evidence pipeline: in-process, no loopback HTTP service.'
 Write-Host 'Next: read the probe JSON; if needs_user_choice is true ask the user which AutoCAD version to use, then run first_run.py select-accore <path>. Before the first draw run first_run.py preflight.'

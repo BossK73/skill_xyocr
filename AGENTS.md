@@ -136,14 +136,11 @@ examples_en:
 
 除发行阶段已存在的文件结构外，运行阶段还需要以下文件结构：
 ```
-/logs/    储存运行阶段的日志；
-/venv/    由 UV 配置的 Python 虚拟环境；
-/models/    存放 OCR 模型；
-/objects/    存放用户上传的原始文件，工作过程中形成的中间数据和索引；
-/config.json    运行阶段的配置文件和状态缓存。
+- SkillDir / InstallRoot 下的 `/config.json`、`/venv/`、`/models/`。
+- RuntimeDataDir 下的 `/logs/`（`logDir`）与 `/objects/`（`outputDir`）。
 ```
 
-其中，`/venv/` 和 `/models/` 这两个文件夹比较大，可安装到用户指定的位置，以节省磁盘空间。其他文件及文件夹仍然随发行包安装在存放 WorkBuddy 技能的默认位置。
+默认 `RuntimeDataDir=%USERPROFILE%\.workbuddy\skills\.xyocr-data`，即 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\logs` 与 `...\objects`，位于 xyocr 技能目录之外。安装时可用 `-RuntimeDataDir <目录>` 覆盖；已有 config.json 中的 `logDir`、`outputDir` 保持不变。`/venv/`、`/models/`、`/config.json` 默认仍在 `SkillDir`，可分别用 `-VenvDir`、`-ModelDir`、`-InstallRoot` 另指。
 
 运行阶段遵循以下工作流程：
 1. （仅在首次运行）初始化；
