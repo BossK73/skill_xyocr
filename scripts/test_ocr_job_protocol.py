@@ -589,10 +589,14 @@ def test_prepare_show_review_cache_first(td):
     # the model to call review_result again after the one-call hit response.
     skill = (ROOT / 'docs' / 'SKILL.md').read_text(encoding='utf-8')
     compact = re.sub(r'\s+', '', skill)
-    for token in ('--show-review', '先查识别缓存', '结果缓存已命中', '不调`review_result.py`',
-                  '不启动vision/OCR/子代理', 'cache_hit:true'):
+    for token in ('--show-review', '查找缓存，若有命中直接引用', '结果缓存已命中',
+                  '不调`review_result.py`', '不启动vision/OCR/子代理', 'cache_hit:true'):
         assert token in skill or token in compact, 'missing cache-first contract: ' + token
-    assert '先查识别缓存（命中直接回表）' in skill
+    assert '未命中缓存，准备识别' in skill
+    assert '先查识别缓存（命中直接回表）' not in skill
+    assert '准备页图并创建识别任务（缓存已查过）' not in skill
+    # Descriptions are WorkBuddy UI labels only; keep them short and user-facing.
+    assert '只写用户看得懂的一句白话' in skill
     assert 'review_result.py --input <saved_to>' in skill, 'batch cache-hit path must stay documented'
     for token in ('wb_cache_lookup.ps1', 'wb_cache_lookup.sh', 'workbuddy_python_not_found',
                   'vision_first', 'ocr_ready', 'BootstrapOnly', 'PowerShell 工具'):

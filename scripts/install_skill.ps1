@@ -65,7 +65,7 @@ $cfgPath = Join-Path $SkillDir 'config.json'
 $versionFile = Join-Path $scriptDir 'VERSION'
 $installVersion = ''
 if (Test-Path -LiteralPath $versionFile) { $installVersion = (Get-Content -LiteralPath $versionFile -Raw).Trim() }
-if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.4' }
+if ([string]::IsNullOrWhiteSpace($installVersion)) { $installVersion = '1.2.5' }
 $existingConfig = $null
 if (Test-Path -LiteralPath $cfgPath) {
     try { $existingConfig = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
