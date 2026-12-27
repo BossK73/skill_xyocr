@@ -48,7 +48,7 @@ REQUIRED_RELEASE_ENTRIES = (
     'scripts/ocr_models.py', 'scripts/ocr_contract.py', 'scripts/ocr_evidence.py',
     'scripts/ocr_job.py', 'scripts/reading_submit.py', 'scripts/result_store.py', 'scripts/parcel_select.py',
     'scripts/result_select.py', 'scripts/race_wait.py', 'scripts/readiness.py',
-    'scripts/geometry_rules.py', 'scripts/path_util.py', 'scripts/upgrade_migrate.py', 'scripts/batch_job.py', 'scripts/orientation_retry.py',
+    'scripts/geometry_rules.py', 'scripts/path_util.py', 'scripts/upgrade_migrate.py', 'scripts/batch_job.py', 'scripts/merge_cache.py', 'scripts/merge_output.py', 'scripts/orientation_retry.py',
     'scripts/install_manifest.json', 'scripts/legacy_owned_files.json', 'scripts/wb_cache_lookup.sh',
     'scripts/pyproject.toml', 'scripts/uv.lock', 'scripts/.python-version',
 )
@@ -56,7 +56,7 @@ SKILL_SCRIPT_FILES = (
     'apply_corrections.py', 'artifact_store.py', 'auto_reading.py', 'batch_job.py', 'confirm_result.py', 'draw_dwg.py', 'export_coords.py',
     'geometry_rules.py', 'list_inputs.py', 'ocr_call_helpers.py', 'ocr_contract.py',
     'ocr_evidence.py', 'ocr_job.py', 'ocr_models.py', 'orientation_retry.py', 'parcel_select.py', 'path_util.py', 'race_wait.py',
-    'reading_submit.py', 'readiness.py', 'result_select.py', 'result_store.py',
+    'reading_submit.py', 'readiness.py', 'result_select.py', 'result_store.py', 'merge_cache.py', 'merge_output.py',
     'review_result.py', 'review_state.py', 'service_ctl.py', 'user_coords.py', 'install_skill.ps1',
     'first_run.py', 'legacy_owned_files.json', 'upgrade_migrate.py', 'wb_cache_lookup.ps1', 'wb_cache_lookup.sh',
     'BatchPolyLine.lsp', 'pyproject.toml', 'uv.lock', '.python-version',

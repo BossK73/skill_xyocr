@@ -73,7 +73,10 @@ def _parse_order_filter(order_arg):
 
 
 def load_points_by_order(input_path):
-    data = json.loads(Path(input_path).read_text(encoding='utf-8-sig'))
+    if isinstance(input_path, dict):
+        data = input_path
+    else:
+        data = json.loads(Path(input_path).read_text(encoding='utf-8-sig'))
     if isinstance(data, list): data = {'points': data}
     if not isinstance(data, dict): raise ValueError('输入 JSON 必须是对象或 points 数组')
     raw_points = data.get('points')
@@ -203,7 +206,9 @@ def main(argv=None):
     t0 = time.perf_counter()
     try:
         ap = JsonArgumentParser(description='Draw CLOSED REDLINE LWPOLYLINEs via AutoCAD Core Console + BatchPolyLine.lsp. Parcel-aware.')
-        ap.add_argument('--input', required=True, help='JSON containing points[] and optional parcels[] (saved xyocr result)')
+        source_group = ap.add_mutually_exclusive_group(required=True)
+        source_group.add_argument('--input', help='JSON containing points[] and optional parcels[] (saved xyocr result)')
+        source_group.add_argument('--merge-id', help='confirmed multi-image merge id: draw the combined result view from current single-image results')
         ap.add_argument('--config', default=None, help='path to xyocr config.json')
         ap.add_argument('--output', default=None, help='target DWG (default: <deliver-dir>/<artifact_base>.dwg plus matching .dxf)')
         ap.add_argument('--deliver-dir', default=None, help='directory for final DWG/DXF (default: result deliver_dir, else WorkBuddy session workspace = cwd)')
@@ -229,23 +234,44 @@ def main(argv=None):
             preflight_ok = False
         if not preflight_ok:
             return json.dumps(_result(False, error='DRAWING_PREFLIGHT_REQUIRED: 首次绘图前尚未完成 AutoCAD 选项预检', needs_drawing_preflight=True, autocad=ac, hint='请先运行 python scripts/first_run.py preflight；通过后 drawingPreflightDone 才会置为 true。'), ensure_ascii=False)
-        data, by_order = load_points_by_order(args.input)
+        merged_mode = bool(args.merge_id)
+        if merged_mode and args.confirm_token:
+            raise ValueError('--merge-id 与 --confirm-token 不能同时使用：合并绘制要所有成员单图已确认，不使用单图 token')
+        if merged_mode:
+            from merge_output import build_merged_document
+            try:
+                data = build_merged_document(Path(cfg['outputDir']), args.merge_id, require_confirmed=True)
+            except ValueError as exc:
+                message = str(exc)
+                needs_confirm = ('MERGED_MEMBER_UNCONFIRMED' in message or 'MERGED_VIEW_BLOCKED' in message)
+                if 'MERGED_VIEW_BLOCKED' in message:
+                    hint = '合并后的宗地出现新的未决阻断项：先逐条核对并更正单图，重新确认后再画。'
+                elif needs_confirm:
+                    hint = '先按 §4 逐张确认单图结果，再按合并结果绘制。'
+                else:
+                    hint = '请先确认当前合并关系与各单图结果，或重新运行 merge_cache.py check。'
+                return json.dumps(_result(False, error=message, needs_confirmation=needs_confirm,
+                                          hint=hint, merge_id=args.merge_id), ensure_ascii=False)
+            data, by_order = load_points_by_order(data)
+        else:
+            data, by_order = load_points_by_order(args.input)
         # A final drawing needs the current review_token.  The documented exception
         # (restored from 1.0.x/1.1.0): the user explicitly preauthorized at the start
         # and the current revision has no open issue.  The authorization is recorded
         # in doc['preauthorization'] with a receipt file.
-        preauthorized_ready = result_store.preauthorization_allows(data)
-        expected_token = review_token(data)
-        supplied_token = str(args.confirm_token or '').strip()
-        if not result_store.is_current_revision(Path(cfg['outputDir']), data, args.input):
-            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: 该文件不是其 scope 的当前修订；请重新展示当前修订并取得新确认。',
-                                      needs_confirmation=True, review_token=expected_token,
-                                      hint='重新运行 review_result.py --input <当前当前修订 JSON> 并再次向用户确认。'), ensure_ascii=False)
-        if not preauthorized_ready:
-            if not supplied_token:
-                return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。若用户本轮开头已明确预授权无存疑即画，reading_submit/ocr_job autoread 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
-            if supplied_token != expected_token:
-                return json.dumps(_result(False, error='确认令牌无效：结果已变化，请重新展示最新结果并取得用户确认', needs_confirmation=True, hint='重新展示最新识别结果，用户确认后使用新 review_token。', review_token=expected_token), ensure_ascii=False)
+        if not merged_mode:
+            preauthorized_ready = result_store.preauthorization_allows(data)
+            expected_token = review_token(data)
+            supplied_token = str(args.confirm_token or '').strip()
+            if not result_store.is_current_revision(Path(cfg['outputDir']), data, args.input):
+                return json.dumps(_result(False, error='STALE_REVIEW_RESULT: 该文件不是其 scope 的当前修订；请重新展示当前修订并取得新确认。',
+                                          needs_confirmation=True, review_token=expected_token,
+                                          hint='重新运行 review_result.py --input <当前当前修订 JSON> 并再次向用户确认。'), ensure_ascii=False)
+            if not preauthorized_ready:
+                if not supplied_token:
+                    return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。若用户本轮开头已明确预授权无存疑即画，reading_submit/ocr_job autoread 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
+                if supplied_token != expected_token:
+                    return json.dumps(_result(False, error='确认令牌无效：结果已变化，请重新展示最新结果并取得用户确认', needs_confirmation=True, hint='重新展示最新识别结果，用户确认后使用新 review_token。', review_token=expected_token), ensure_ascii=False)
         swap_xy = bool(cfg.get('swapXY', True))
         accore = str(cfg.get('accoreConsoleExe') or '')
         wanted = _parse_order_filter(args.order)
@@ -282,13 +308,14 @@ def main(argv=None):
         # leave a confirmation receipt or a confirmed index behind.  confirm_result
         # is idempotent for the same token, so a prior confirm_result.py call is not
         # duplicated by this internal call.
-        try:
-            result_store.confirm_result(Path(cfg['outputDir']), args.input,
-                                         token=None if preauthorized_ready else supplied_token,
-                                         note='preauthorized ready result' if preauthorized_ready else 'draw_dwg confirmation')
-        except Exception as exc:
-            return json.dumps(_result(False, error='STALE_REVIEW_RESULT: ' + str(exc), needs_confirmation=True, review_token=expected_token), ensure_ascii=False)
-        artifact_base = str(data.get('artifact_base') or Path(args.input).stem)
+        if not merged_mode:
+            try:
+                result_store.confirm_result(Path(cfg['outputDir']), args.input,
+                                             token=None if preauthorized_ready else supplied_token,
+                                             note='preauthorized ready result' if preauthorized_ready else 'draw_dwg confirmation')
+            except Exception as exc:
+                return json.dumps(_result(False, error='STALE_REVIEW_RESULT: ' + str(exc), needs_confirmation=True, review_token=expected_token), ensure_ascii=False)
+        artifact_base = str(data.get('artifact_base') or (Path(args.input).stem if args.input else args.merge_id))
         if args.parcel and not data.get('selection'):
             artifact_base += '-' + re.sub(r'[^A-Za-z0-9_.-]+', '_', str(matches[0].get('id') or 'parcel'))
         if args.order:
@@ -374,6 +401,10 @@ def main(argv=None):
         shutil.move(str(work_dxf), str(dxf_path))
         success = True
         result = _result(True, dwg_path=str(dwg_path), dxf_path=str(dxf_path), dxf_bytes=dxf_bytes, points_drawn=total_drawn, closed=True, engine='accoreconsole_lisp', dwg_version=versions[magic], xy_swapped=swap_xy, parcels_drawn=len(details), parcel_details=details, orders=[o for g in groups for o in g['orders']], artifacts_written=True, elapsed_ms=int(round((time.perf_counter() - t0) * 1000)))
+        if merged_mode:
+            result['merge_id'] = args.merge_id
+            result['merged_members'] = len((data.get('derived_from_merge') or {}).get('members') or [])
+            result['merged_dedupe'] = data.get('merge_dedupe') or {}
         result['filedia_restored'] = bool((filedia_restore or {}).get('ok'))
         if filedia_restore and not filedia_restore.get('ok'):
             result['filedia_restore_error'] = filedia_restore.get('error', '')

@@ -123,7 +123,8 @@ def _compact_prepare(cfg, f, out):
     item = {'file': str(f.resolve()), 'name': f.name, 'ok': True}
     for k in ('job_id', 'input_sha256', 'page_count', 'state', 'cache_hit', 'saved_to',
               'review_token', 'review_state', 'point_count', 'parcel_count', 'revision',
-              'scope_key', 'artifact_base', 'evidence_issue_count', 'source_copy'):
+              'scope_key', 'artifact_base', 'evidence_issue_count', 'source_copy',
+              'input_type', 'merge_cache'):
         if out.get(k) is not None:
             item[k] = out[k]
     for k in ('agent_name', 'request_path', 'reading_path', 'instructions_path', 'images_count', 'retry_images_count'):

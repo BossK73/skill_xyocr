@@ -6,7 +6,7 @@
 
 - Git 提交/拉取：未经用户明确许可，Agent 不得代替用户执行 `git commit` 或 `git pull`；获许可提交时必须使用 GPG 签名。未获授权时只保留工作区修改，等到用户明确允许。
 
-## 架构与不变量（1.2.5 基线）
+## 架构与不变量（1.2.6 基线）
 
 - 流程：本地 OCR evidence → 模型 reading → 确定性校验 → 用户确认 → draw。无坐标解析器。
 - 证据层：`ocr_evidence.build_evidence` 输出页图与 tokens（text/page/bbox/confidence/issues/meta），保存页图供视觉子代理使用；`reading_schema_version=xyocr.reading.v2`。
@@ -16,6 +16,9 @@
 - 确认/缓存：`readings_submit` 统一入口，revision 文件不覆盖，`review_token` 绑定当前 revision；scope 为 full/pages/parcel；`result_store` 的 current/confirmed 索引与 confirmation 回执；旧 token 返回 STALE_REVIEW_RESULT；派生 parcel scope 用 derived_from 验证父仍 current；选宗地/更正清 confirmation 与预授权，必须重新确认。`draw_dwg` 先做完 `--parcel` / `--order` / 分组 / 资产校验才调 `confirm_result`；校验失败不写回执、不建 confirmed 索引（`test_draw_confirmation_contract.py`）。`confirm_result` 对同一 current revision+review_token 幂等：返回原回执和原 confirmed_at，不再新增 confirmation 文件。
 - 最终回复：给用户看的内容只有四列精简点表（序号、点号、X、Y；多宗地/多页可加宗地/页码）＋白话列未决 issue＋确认问句；绝不显示 REVIEW_TOKEN 行/token 值、saved_to、路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking。`--show-review` 原文只供主代理取数；回归见 `test_security_review_regression.py`。
 - 缓存优先：单文件入口 `ocr_job.py prepare ... --show-review` 先做 `lookup`；命中时同一命令直接打印与 `review_result.py` 相同的完整表格 + `REVIEW_TOKEN`，不建 job、不渲染页图、不启动 OCR/vision；未命中才沿用 prepare 的页面/vision/job 流程。只有 `--show-review` 在命中时把 JSON 换成表格，原 `prepare` JSON、`--force` 与批量入口不变。回归见 `test_prepare_show_review_cache_first`，经过见 `TASK_CURRENT_VERSION.md` §一。
+- 合并图缓存（1.2.6）：仅用户确认的多张图像同一用地才建立；“是否命中”仍只看 `input_sha256 + scope`，旧 1.2.5 无字段记录照常命中。`result_store`/文档记录 `input_type`；`merge_cache.py save/check/confirm/drop` 在 `merges/<merge_id>.json`（`xyocr.merge_cache.v1`，id 含顺序短哈希、`sha256_order`）保存有序单图链接，**不存坐标、不生成合并 result/token**；单图 `index current/confirmed` 记录带 `merge_id/merge_path/merge_order/merge_count`。`register_current` 在更正/新 revision 时保留标记，`confirm_result` 继承；新顺序自动替换涉及旧组；`drop` 删合并 JSON 并清当前/confirmed 的标记。
+- 合并命中：show-review 表后仅当有标记才加 `XYOCR_MERGE_CACHE: {...}` 内控行（非 show JSON 与 batch item 带 `merge_cache`/`input_type`），不转发用户。SKILL §1c 必须先 `check` 展示 `order`/`missing_inputs`/`new_inputs`；四列单图结果与合并顺序是两道独立确认（不得合成一句），合并确认不能由单图预授权代替。`confirm` 刷新确认，`drop` 仅在用户明确说不再合并时调用，重新合并可再 `save`；不得自动改序/删除。回归 `test_merge_cache.py`。
+- 合并输出（1.2.6 追加）：`merge_output.build_merged_document` 只在输出时按 `sha256_order` 读取成员 current full 单图结果：顺序拼点、跨图 page 偏移、边界去重、order 连续重编号，并成单个宗地后重新 build 成瞬态结果；不落盘、不新增 scope/token、不改 merge 或单图缓存。`export_coords.py`/`draw_dwg.py` 增加 `--merge-id`（与 `--input` 二选一）；导出仍只读，draw 要求全部成员 confirmed 或有效预授权，否则 `MERGED_MEMBER_UNCONFIRMED`，不依赖单图 `--confirm-token`。单图更正与重新确认后 `lookup` 自动取新修订；缺成员/不存在 merge fail closed。draw 的 `require_confirmed` 还会检查合并视图新出现的未决 blocking（`MERGED_VIEW_BLOCKED`，不启动 AutoCAD）；每张单图多宗地无映射时 `MERGED_MULTI_PARCEL_UNSUPPORTED`，不猜并。回归 `test_merge_output.py`。
 - 冷启动：首次或 venv/模型缺失时先走 `scripts/wb_cache_lookup.ps1`（动态找 WorkBuddy 自带 Python，不写死安装路径），用标准库 `ocr_job.py lookup` 查缓存（可无 config；无 config 按 SkillDir 上级 `.xyocr-data/objects`，`--output-dir` 可覆盖自定义 RuntimeDataDir）。miss 后 `install_skill.ps1 -BootstrapOnly` 只建 venv Python、复制文件/写 config 并安装锁定 Pillow/pypdfium2；`prepare ... --show-review --skip-accore-sync --vision-first` 返回 `ocr_ready:false` 时不启动 OCR worker，直接 Viewimage；完整 `install_skill.ps1` 是独立后台补装，不得用 §1 C 的 TaskOutput 阻塞它。`--vision-first` 只返回标记、不创建子代理/不启动 OCR，实际编排由 SKILL 执行；`--skip-cache-lookup` 只跳过 result lookup，by_key/evidence 复用照常。详见 `SKILL.md` §0c。
 - 预授权：`record_preauthorization` 回执绑定 input_sha256+scope_key+revision+review_token，`preauthorization_allows` 逐项校验且必须无未决 issue；只用于 ready 结果，不跨 scope/revision。`record_preauthorization` 可在有未决 issue 时写审计回执（`preauthorize_ready:true` 只表示用户授权过），免确认只看 `preauthorization_allows`（无任何未决 issue 才 true）。
 - 几何：`geometry_rules` 先平移到局部原点，面积用局部鞋带，方向容差由局部范围/边向量确定（平移不变）；自交、重复顶点、零长度边 blocking；`geometry_conditions` 与 `apply_corrections._recalc` 用 point_orders / parcel_order 成员关系，不按 parcel_id join；reading_submit 要求 parcel id 唯一。
@@ -25,9 +28,9 @@
 - 缓存门：ocr_job 的 by_key 路径与 evidence 路径使用同一 evidence_cached_ok 契约（sha/scope/ocrDpi/model/engine/schema）；版本变了新建 job。`prepare --force` 不复用 queued/无 pid 的孤儿 job（建新 id）；rendering/ocr 且 live pid 时即使 force 也不重复启动。结果缓存（`result_store.lookup`）按 `input_sha256` + scope 判定：已完成的 confirmed/current 结果不再比较 engine/model/DPI/调优/parser meta（来源信息），仍检查 schema 可读、sha、scope、stale/derivation，仍须用户确认；严格 `evidence_cached_ok`/`cache_meta_matches` 只用于还没结果时的 by_key/evidence 复用和证据检查。
 - cancel：只能终止状态 pid 经 create_time + 命令行（ocr_job.py run <job_id> 或 --job-dir）确认属于该 job 的进程；否则不得宣称取消成功；worker 在 OCR 前和每页检查 cancel_requested；_worker 取消后写 cancelled。无 pid 的 queued 显式 cancel 返回 cancelled:true、killed:false、worker_present:false、reason（明确未杀进程）。status 暴露 worker_alive/heartbeat_age_ms；_worker 在 job.log 记启动 pid。
 - 安装/升级：build_skill.py 生成 install_manifest.json（files 的 path/size/sha256）；install_skill.ps1 只按 manifest 白名单 copy 到 stage，逐文件校验并断言 stage set == manifest；关键 native 步骤用 Assert-NativeSuccess 在非零时 throw（仅全部成功才 INSTALL_OK）；cleanup_legacy_models 必须先经 _new_models_verified（新 PP-OCRv6 文件 size/sha256）；upgrade cleanup 只删旧 snapshot/旧 manifest 的 old-owned 文件并仅回收 scripts/ 内被删文件的空父目录，不清 objects/venv 或任意 __pycache__。安装器 probe 加 --preserve-accore。
-- 文档：README 极简（用途/架构/安装，无数字）；SKILL/DEPLOYMENT/THIRD_PARTY_NOTICES 为发行 Markdown，始终 ≤200 行、无敏感数据；frontmatter 的 1.2.5 说明见 SKILL.md 的 description。
+- 文档：README 极简（用途/架构/安装，无数字）；SKILL/DEPLOYMENT/THIRD_PARTY_NOTICES 为发行 Markdown，始终 ≤200 行、无敏感数据；frontmatter 的 1.2.6 说明见 SKILL.md 的 description。
 
-## WorkBuddy 宿主约束（1.2.5）
+## WorkBuddy 宿主约束（1.2.6）
 
 - 步骤标签：WorkBuddy 展示的“准备 PDF 页图与识别任务 / 读取已缓存识别结果表格”是模型给 Bash 调用写的 `description`，不是脚本阶段；§1A 固定 description 为“查找缓存，若有命中直接引用”。命中后不得再经 `review_result.py` 多走一轮模型调用；见 `TASK_CURRENT_VERSION.md` §一。
 - PowerShell 工具：WorkBuddy 安全策略拒绝从 Bash 调 `powershell.exe`（提示 bypasses PowerShell security checks; use the PowerShell tool）。`wb_cache_lookup.ps1`、`install_skill.ps1` 等 `.ps1` 必须用 WorkBuddy 的 **PowerShell 工具**执行（`& ...`，后台也用它的 `run_in_background:true`）；`allowed-tools` 需含 PowerShell。`install_skill.ps1` 没有 `-Config`，使用 `-SkillDir` 及原安装路径参数。

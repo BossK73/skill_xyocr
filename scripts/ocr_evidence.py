@@ -281,6 +281,8 @@ def build_evidence(cfg, data, filename, mime, selected_pages=None, evidence_dir=
     meta = {
         'input_sha256': sha,
         'input_bytes': len(data),
+        'input_type': ('pdf' if (mime == 'application/pdf' or str(filename).lower().endswith('.pdf')
+                                or data[:4] == b'%PDF') else 'image'),
         'ocr_engine': OCR_ENGINE_NAME,
         'ocr_engine_version': _ocr_engine_version(),
         'ocr_version': str(cfg.get('ocrVersion') or 'PP-OCRv6'),

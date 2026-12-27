@@ -1,4 +1,4 @@
-# xyocr 1.2.5 测试指南（构建阶段，不入发行包）
+# xyocr 1.2.6 测试指南（构建阶段，不入发行包）
 
 当前版本已移除坐标解析器。`run_tests.py` 只做 **OCR token 证据的坐标数值召回**：对每个合成 case 渲染页图、运行 RapidOCRLite，检查 evidence 的 token 数字是否包含期望 x/y（容差 0.0005）。点对语义由模型 reading_submit 与离线单测校验；不再判断点号/宗地/跨页结构。
 
@@ -21,7 +21,8 @@ $w  = '<repo>'
 foreach ($t in 'test_reading_workflow.py','test_draw_confirmation_contract.py','test_autocad_state.py','test_upgrade_compat.py',
                 'test_ocr_engine_contract.py','test_cache_versioning.py','test_ocr_job_protocol.py',
                 'test_auto_reading.py','test_readiness.py','test_privacy_audit.py','test_degraded_dataset.py',
-                'test_security_review_regression.py','test_background_notification_contract.py','test_market_mtime.py') {
+                'test_security_review_regression.py','test_background_notification_contract.py','test_market_mtime.py',
+                'test_merge_cache.py','test_merge_output.py') {
   & $py "$w\scripts\$t"; if ($LASTEXITCODE -ne 0) { throw "FAILED $t" }
 }
 ```
@@ -38,9 +39,11 @@ foreach ($t in 'test_reading_workflow.py','test_draw_confirmation_contract.py','
 - `test_ocr_engine_contract.py`：模型 manifest、RapidOCRLite token 适配、evidence 结构。
 - `test_cache_versioning.py`：证据缓存仍须匹配引擎/模型/DPI；已完成的 result 按源文件 hash+scope 复用、不受 OCR 设置变化影响，但仍拒绝旧 reading schema、不同 scope。
 - `test_privacy_audit.py`：文档≤200 行，无本机路径/用户名/实测数字；README 保持抽象（无数字）；DEPLOYMENT 仅安装内容；校验使用 `TemporaryDirectory` 的 `test_*.py` 都导入 `xyocr_test_temp`，且该 helper 不在 `build_skill` 发行白名单。
-- `test_security_review_regression.py`：锁定 1.2.1 触发 WorkBuddy 内容审查误报的旧措辞不再存在于 SKILL.md，并校验 1.2.5 版本元数据；锁定静默执行/不写 Markdown 日志（含 `.workbuddy/memory`）及原表豁免措辞禁令的契约；锁定最终回复只用四列精简点表，不显示 `REVIEW_TOKEN=` 或内部字段，不整段转发 `--show-review` 原文。
+- `test_security_review_regression.py`：锁定 1.2.1 触发 WorkBuddy 内容审查误报的旧措辞不再存在于 SKILL.md，并校验 1.2.6 版本元数据；锁定静默执行/不写 Markdown 日志（含 `.workbuddy/memory`）及原表豁免措辞禁令的契约；锁定最终回复只用四列精简点表，不显示 `REVIEW_TOKEN=` 或内部字段，不整段转发 `--show-review` 原文。
 - `test_background_notification_contract.py`：锁定 SKILL.md 的 TaskOutput 消费规则，覆盖单文件、批量及竞速各收尾路径，防止后台 OCR 完成通知在表格后另起回复。
 - `test_degraded_dataset.py`：降质集 sha256/继承/16 格/361 对/3 锚点（无 OCR）。
+- `test_merge_cache.py`：1.2.6 输入类型 `image`/`pdf` 与 1.2.5 旧缓存的无字段兼容；`merge_cache.py` 的有序合并保存/校验/确认、缺图与新增检测、单图更正保留标记、替换旧合并、`drop` 清空 `current`/`confirmed` 标记并可再次 `save`；show-review 内控行、批量字段透传和 SKILL 契约；两组合并同批不互判新增、缺图+新增、`--merge-id` 回查、`single_cache_unavailable` 与显式 `unknown` 保留。
+- `test_merge_output.py`：按 `merge_id` 从当前单图结果现场合成合并视图（顺序拼接、跨图邻接/首尾去重、page 顺序、单一宗地面积）；`export_coords.py --merge-id` 只写一张合并 CSV；单图确认后 `draw_dwg.py --merge-id` 走同一次 LISP 绘制，未确认成员被 `MERGED_MEMBER_UNCONFIRMED` 拒绝；单图更正后须重新确认、输出自动取新修订。
 - `test_market_mtime.py`：模拟 WorkBuddy 的 packageMtime/contentBaselineAt 判定；运行态/config 写入后 mtime 回拨到基线内，manifest 包文件（如 SKILL.md）保持可识别编辑；原子写和 select-accore 写 config 自动 pin；first_run probe 自动选中新 AutoCAD、运行时发现已选 AutoCAD 被卸载并清除选择、模拟 venv/models 重装的新文件也会 pin；子进程退出时 atexit 会 pin 新写入与 `__pycache__`；安装器默认 `logs`/`objects` 指向 `.xyocr-data`。
 
 ## OCR 数值召回基准

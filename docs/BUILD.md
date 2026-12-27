@@ -11,7 +11,7 @@
 
 发行阶段（build/xyocr/ 与 zip 根一致，严格按 AGENTS.md）：
 README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png、third_party_notices/、SKILL.md、DEPLOYMENT.md、scripts/。
-运行资源在 scripts/：ocr_evidence.py、ocr_job.py、reading_submit.py、result_store.py、result_select.py、confirm_result.py、race_wait.py、readiness.py、ocr_contract.py、ocr_models.py、geometry_rules.py、path_util.py、upgrade_migrate.py、legacy_owned_files.json、install_manifest.json、BatchPolyLine.lsp、empty_r2010.dwg、config.example.json、pyproject.toml、uv.lock、.python-version、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md 等。**已删除** proxy.py、ocr_call.py、ocr_orientation.py（1.2.0 parser 退场）。
+运行资源在 scripts/：ocr_evidence.py、ocr_job.py、reading_submit.py、result_store.py、merge_cache.py、merge_output.py、result_select.py、confirm_result.py、race_wait.py、readiness.py、ocr_contract.py、ocr_models.py、geometry_rules.py、path_util.py、upgrade_migrate.py、legacy_owned_files.json、install_manifest.json、BatchPolyLine.lsp、empty_r2010.dwg、config.example.json、pyproject.toml、uv.lock、.python-version、requirements.lock.txt、VERSION、THIRD_PARTY_NOTICES.md 等。**已删除** proxy.py、ocr_call.py、ocr_orientation.py（1.2.0 parser 退场）。
 
 ## 命令
 
@@ -31,7 +31,7 @@ README.md、LICENSE、NOTICE、THIRD_PARTY_INVENTORY.csv、xyocr-avatar-512.png�
 - 资源与许可证在技能目录内：scripts/、third_party_notices/、根级许可证。
 - flat zip：根层直接 SKILL.md、DEPLOYMENT.md、README.md、LICENSE、NOTICE、scripts/ 等，无外层 xyocr/。
 - 总大小 ≤ 3 MiB（3145728 字节），由 build_skill.py 硬校验。
-- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.5）。
+- name 必须是 xyocr；version 必须是 x.y.z（当前 1.2.6）。
 
 ## 源 → 包映射
 

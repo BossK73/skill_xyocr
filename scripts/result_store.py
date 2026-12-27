@@ -17,6 +17,8 @@ from path_util import atomic_write_json, read_json, now_iso
 
 INDEX_SCHEMA = 'xyocr.index.v1'
 CONFIRMATION_SCHEMA = 'xyocr.confirmation.v1'
+MERGE_MARKER_KEYS = ('merge_id', 'merge_path', 'merge_order', 'merge_count')
+_IMAGE_SUFFIXES = ('.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.tif', '.tiff')
 
 
 def _sha_ok(sha):
@@ -26,6 +28,62 @@ def _sha_ok(sha):
 def _sha_slug(sha):
     # Never put attacker-controlled text directly into a receipt filename.
     return hashlib.sha256(str(sha).encode('utf-8')).hexdigest()[:12]
+
+
+def normalize_input_type(value):
+    """Return image/pdf/explicit unknown, or None for a missing/legacy value."""
+    s = str(value or '').strip().lower()
+    return s if s in ('image', 'pdf', 'unknown') else None
+
+
+def filename_input_type(filename):
+    suffix = Path(str(filename or '')).suffix.lower()
+    if suffix == '.pdf':
+        return 'pdf'
+    if suffix in _IMAGE_SUFFIXES:
+        return 'image'
+    return None
+
+
+def effective_input_type(output_dir, sha256, doc=None, record=None):
+    """Classify image/PDF for new and 1.2.5 caches without changing hit validity.
+
+    New records carry input_type. Legacy records may only have a page source,
+    a stored source copy, or an original filename; infer from those in that
+    order. Unknown is deliberately not treated as an eligible merged image.
+    """
+    doc = doc if isinstance(doc, dict) else {}
+    record = record if isinstance(record, dict) else {}
+    for value in (doc.get('input_type'), record.get('input_type')):
+        kind = normalize_input_type(value)
+        if kind:
+            return kind
+    pages = doc.get('pages') if isinstance(doc.get('pages'), list) else []
+    page_sources = {str(p.get('source') or '') for p in pages if isinstance(p, dict)}
+    if 'pdf_render' in page_sources:
+        return 'pdf'
+    if 'input_image' in page_sources:
+        return 'image'
+    try:
+        index_path = Path(output_dir) / 'sources' / 'index.json'
+        if index_path.is_file():
+            index = json.loads(index_path.read_text(encoding='utf-8-sig'))
+            item = index.get(str(sha256).lower()) if isinstance(index, dict) else None
+            if isinstance(item, dict):
+                source_path = Path(str(item.get('path') or ''))
+                if source_path.is_file():
+                    from ocr_call_helpers import detect_mime
+                    _mime, kind = detect_mime(source_path, source_path.read_bytes(), None)
+                    kind = normalize_input_type(kind)
+                    if kind:
+                        return kind
+                kind = filename_input_type(item.get('original_name') or item.get('name'))
+                if kind:
+                    return kind
+    except Exception:
+        pass
+    kind = filename_input_type(doc.get('file'))
+    return kind or 'unknown'
 
 
 def _norm_scope(scope):
@@ -168,6 +226,7 @@ def register_current(output_dir, doc, path, sha256=None):
     """Point the current index at a new revision and supersede older confirmations."""
     sha = str(sha256 or doc.get('input_sha256') or '').lower()
     scope = scope_of_doc(doc)
+    oldcur = read_record(output_dir, 'current', sha, scope)
     oldc = read_record(output_dir, 'confirmed', sha, scope)
     if oldc and (str(oldc.get('result_json') or '') != str(path) or oldc.get('review_token') != doc.get('review_token')):
         oldc['stale'] = True
@@ -176,6 +235,17 @@ def register_current(output_dir, doc, path, sha256=None):
         write_record(output_dir, 'confirmed', sha, scope, oldc)
     rec = {'revision': int(doc.get('revision') or 0), 'result_json': str(Path(path).resolve()),
            'review_token': doc.get('review_token'), 'saved_at': now_iso()}
+    # A correction creates a new current revision/file for the same image.  Its
+    # merge membership belongs to that image, not to a result revision, so carry
+    # the marker across until the user explicitly drops or replaces the merge.
+    for source in (oldcur, oldc):
+        if not isinstance(source, dict):
+            continue
+        for key in MERGE_MARKER_KEYS:
+            if key in source and key not in rec:
+                rec[key] = source[key]
+    rec['input_type'] = (normalize_input_type(doc.get('input_type'))
+                         or effective_input_type(output_dir, sha, doc, oldcur))
     return write_record(output_dir, 'current', sha, scope, rec)
 
 

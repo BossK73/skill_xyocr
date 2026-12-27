@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 from path_util import atomic_write_json, read_json, now_iso
-from result_store import lookup, request_scope, scope_key, scope_slug
+from result_store import effective_input_type, lookup, request_scope, scope_key, scope_slug
 
 JOB_SCHEMA = "xyocr.job.v1"
 TERMINAL = ("evidence_ready", "failed", "cancelled")
@@ -169,7 +169,7 @@ def autoread_ready_from_evidence(ev):
         return False, type(exc).__name__ + ': ' + str(exc)[:300]
 
 
-def cached_review_text(doc):
+def cached_review_text(doc, merge_cache=None):
     """Render a cache-hit result exactly like review_result.py's full view.
 
     Used by `prepare --show-review` only after lookup() found a validated current
@@ -181,7 +181,13 @@ def cached_review_text(doc):
     from review_result import build_markdown
     from review_state import refresh_review_state
     refresh_review_state(doc)
-    return build_markdown(doc) + "\n\nREVIEW_TOKEN=" + review_token(doc)
+    text = build_markdown(doc) + "\n\nREVIEW_TOKEN=" + review_token(doc)
+    # Internal-only pointer.  A result-cache hit remains valid by input hash +
+    # scope alone; this footer only tells the main agent to inspect a previously
+    # user-confirmed image merge before it shows the single-image table again.
+    if merge_cache:
+        text += "\n\nXYOCR_MERGE_CACHE: " + json.dumps(merge_cache, ensure_ascii=False, separators=(",", ":"))
+    return text
 
 
 def cmd_lookup(cfg, args):
@@ -216,6 +222,15 @@ def cmd_lookup(cfg, args):
                     "point_count": len(doc.get("points") or []),
                     "parcel_count": len(doc.get("parcels") or []),
                     "revision": doc.get("revision", 0)})
+        try:
+            out["input_type"] = effective_input_type(Path(cfg["outputDir"]), sha, doc, hit.get("record"))
+            if (hit.get("record") or {}).get("merge_id"):
+                from merge_cache import hint_for_record
+                hint = hint_for_record(Path(cfg["outputDir"]), hit.get("record") or {})
+                if hint:
+                    out["merge_cache"] = hint
+        except Exception:
+            pass
     return out
 
 
@@ -250,12 +265,22 @@ def cmd_prepare(cfg, args):
         hit = lookup(out_dir, sha, scope, cfg)
         if hit:
             doc = hit["doc"]
-            return {"ok": True, "cache_hit": True, "cache_tier": hit["tier"],
-                    "source_copy": source_copy,
-                    "saved_to": hit["path"], "result_json": hit["path"],
-                    "review_token": doc.get("review_token"), "review_state": doc.get("review_state"),
-                    "point_count": len(doc.get("points") or []), "parcel_count": len(doc.get("parcels") or []),
-                    "revision": doc.get("revision", 0), "scope_key": scope_key(scope)}
+            out = {"ok": True, "cache_hit": True, "cache_tier": hit["tier"],
+                   "source_copy": source_copy, "input_sha256": sha,
+                   "saved_to": hit["path"], "result_json": hit["path"],
+                   "review_token": doc.get("review_token"), "review_state": doc.get("review_state"),
+                   "point_count": len(doc.get("points") or []), "parcel_count": len(doc.get("parcels") or []),
+                   "revision": doc.get("revision", 0), "scope_key": scope_key(scope)}
+            try:
+                out["input_type"] = effective_input_type(out_dir, sha, doc, hit.get("record"))
+                if (hit.get("record") or {}).get("merge_id"):
+                    from merge_cache import hint_for_record
+                    hint = hint_for_record(out_dir, hit.get("record") or {})
+                    if hint:
+                        out["merge_cache"] = hint
+            except Exception:
+                pass
+            return out
         # Existing current draft for the same scope can be shown again without re-OCR.
         # lookup() covers current; nothing else to do here.
     jobs_root = _jobs_root(cfg); jobs_root.mkdir(parents=True, exist_ok=True)
@@ -1257,7 +1282,7 @@ def main(argv=None):
         if args.cmd == "lookup":
             out = cmd_lookup(cfg, args)
             if getattr(args, "show_review", False) and out.get("cache_hit"):
-                review_text = cached_review_text(read_json(out["saved_to"]))
+                review_text = cached_review_text(read_json(out["saved_to"]), out.get("merge_cache"))
                 if getattr(args, "env_check", False):
                     try:
                         from readiness import quick_readiness
@@ -1291,7 +1316,7 @@ def main(argv=None):
         elif args.cmd in ("prepare", "start"):
             out = cmd_prepare(cfg, args)
             if getattr(args, "show_review", False) and out.get("cache_hit"):
-                print(cached_review_text(read_json(out["saved_to"])))
+                print(cached_review_text(read_json(out["saved_to"]), out.get("merge_cache")))
                 return 0
             if getattr(args, "vision_first", False) and not out.get("cache_hit"):
                 out["vision_first"] = True

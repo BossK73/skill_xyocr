@@ -42,7 +42,9 @@ HEADERS = ['order', 'parcel_id', 'parcel_name', 'parcel_order', 'point_id', 'x',
 def main(argv=None):
     try:
         ap = Parser(description='Export xyocr coordinate points to CSV/XLSX (with parcel grouping when present).')
-        ap.add_argument('--input', required=True, help='saved result JSON (or latest.json)')
+        source_group = ap.add_mutually_exclusive_group(required=True)
+        source_group.add_argument('--input', help='saved result JSON (or latest.json)')
+        source_group.add_argument('--merge-id', help='confirmed multi-image merge id: export one combined CSV/XLSX from current single-image results')
         ap.add_argument('--output', required=True, help='target .csv or .xlsx path')
         ap.add_argument('--format', choices=['csv', 'xlsx'], default=None)
         ap.add_argument('--parcel', default=None, help='optional parcel criterion: 第一块, parcel_01, name substring, point id, or area')
@@ -55,15 +57,22 @@ def main(argv=None):
             if args.config:
                 raise
             cfg = None
-        src = Path(args.input).expanduser()
-        d = json.loads(src.read_text(encoding='utf-8-sig'))
+        if args.merge_id:
+            if not cfg or not cfg.get('outputDir'):
+                raise ValueError('--merge-id requires a readable config.json with outputDir')
+            from merge_output import build_merged_document
+            d = build_merged_document(Path(cfg['outputDir']), args.merge_id)
+            src = None
+        else:
+            src = Path(args.input).expanduser()
+            d = json.loads(src.read_text(encoding='utf-8-sig'))
         if args.parcel:
             matches = match_parcels(d, args.parcel)
             if not matches:
                 return emit({'ok': False, 'error': '未匹配宗地: ' + str(args.parcel), 'available': [parcel_summary(p) for p in (d.get('parcels') or [])]}, 1)
             if len(matches) > 1:
                 return emit({'ok': False, 'error': '宗地条件不唯一: ' + str(args.parcel), 'candidates': [parcel_summary(p) for p in matches]}, 1)
-            d = select_subset(d, matches, args.parcel, source_saved_to=str(src))
+            d = select_subset(d, matches, args.parcel, source_saved_to=(str(src) if src else d.get('merge_path')))
         pts = d.get('points') or []
         parcels = d.get('parcels') or []
         out = Path(args.output).expanduser()
@@ -97,9 +106,15 @@ def main(argv=None):
             audit_log((cfg or {}).get('logDir'), d.get('file') or src.name, d.get('input_sha256') or (d.get('meta') or {}).get('input_sha256') or '', [fmt])
         except Exception:
             pass
-        return emit({'ok': True, 'output': str(out), 'format': fmt, 'rows': len(rows), 'parcels': len(parcels), 'input': str(src), 'parcel_criterion': args.parcel, 'matched_parcel_ids': [p.get('id') for p in parcels]})
+        result = {'ok': True, 'output': str(out), 'format': fmt, 'rows': len(rows), 'parcels': len(parcels),
+                  'input': str(src) if src is not None else None, 'parcel_criterion': args.parcel,
+                  'matched_parcel_ids': [p.get('id') for p in parcels]}
+        if args.merge_id:
+            result['merge_id'] = args.merge_id
+            result['merged_member_count'] = len((d.get('derived_from_merge') or {}).get('members') or [])
+        return emit(result)
     except Exception as exc:
-        return emit({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc), 'hint': '请检查 --input 的 xyocr 结果 JSON 和 --output 参数。'}, 1)
+        return emit({'ok': False, 'error': type(exc).__name__ + ': ' + str(exc), 'hint': '请检查 --input 的 xyocr 结果 JSON / --merge-id 的合并缓存，以及 --output 参数。'}, 1)
 
 
 if __name__ == '__main__':

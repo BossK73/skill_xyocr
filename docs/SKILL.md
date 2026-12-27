@@ -2,10 +2,10 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.5 版简化模型回复，改善用户体验。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.5 版简化模型回复，改善用户体验。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.5 simplifies model replies and improves user experience.
-version: 1.2.5
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.6 版现已支持多图输入合并为同一用地。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.6 版现已支持多图输入合并为同一用地。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.6 now supports merging multiple image inputs into the same land parcel.
+version: 1.2.6
 author: 李靖康
 allowed-tools: Bash, Read, Agent, TaskStop, ViewImage, PowerShell
 examples_zh:
@@ -18,7 +18,7 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.5
+# xyocr 1.2.6
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
@@ -29,7 +29,7 @@ WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具*
 - **读图顺序**：先由 Viewimage 子代理尝试读图；只有 §2 的主代理看图条件（子代理不可用/仍存疑）成立时，才由主代理查看存疑页。
 - **静默、不写 Markdown 日志**：用户明确要求本技能不写任何 Markdown 日志、工作记忆或进度/说明文档（包括 WorkBuddy 的 `<workspace>\.workbuddy\memory\*.md`）；只由脚本写 JSON/CSV/DWG/DXF/运行日志。不要输出思考过程、分析、计划或进度，直接调用工具，只在最后按 §4 回表；不复述工具 JSON。
 - `draw_dwg.py` 只在用户确认当前结果后调用。用户本轮开头已明确预授权「无存疑点的结果直接绘制，存疑的再确认」时，提交时加 `--preauthorize-ready --preauthorize-note '<用户原话>'`；只有 `preauthorize_ready:true` 且无未决 issue 的 `ready` 结果可免确认直接 draw。有 issue 仍逐条展示并确认；更正或选宗地后旧预授权失效，需重新确认。
-- **最终回复**：第一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」，空一行后只列「序号 | 点号 | X | Y」四列点表（模板：`| 序号 | 点号 | X | Y |`），有未决 issue 时在表后按原 message 用白话逐条说明（页码写「第 N 页」），末尾只问「请确认是否按以上结果绘制？」。**不得显示 `REVIEW_TOKEN=` 行或 token 值**；saved_to、文件路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking 等内部字段也不给用户看，不复述工具 JSON，不加“接下来我会…”之类播报。坐标和点号照原表逐字抄，不改数、不四舍五入、不省点。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。
+- **最终回复**：第一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」，空一行后只列「序号 | 点号 | X | Y」四列点表（模板：`| 序号 | 点号 | X | Y |`），有未决 issue 时在表后按原 message 用白话逐条说明（页码写「第 N 页」），末尾只问「请确认是否按以上结果绘制？」。**不得显示 `REVIEW_TOKEN=` 行或 token 值**；saved_to、文件路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking 等内部字段也不给用户看，不复述工具 JSON，不加“接下来我会…”之类播报。坐标和点号照原表逐字抄，不改数、不四舍五入、不省点。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。若 §1c 有原合并记录，按 §1c 另起一段单独确认合并关系，不能把它合成单图结果的确认问句。
 - 回复聚焦识别结果，不展开子代理、TaskStop 或竞速细节；后台 OCR 的 `task_id` 与收尾按 §1 C 用 `TaskOutput(block=true)` 消费。`<task-notification>`/`<teammate-message>` 是宿主通知，不针对通知文字另写回复。
 - 每次只读当前步骤所需输出一次；除首次使用或脚本报缺配置外，不先 Read config.json、不 Glob 目录、不跑 readiness/probe，也不重复 cat evidence/state。
 
@@ -39,7 +39,7 @@ WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具*
 
 WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（常见安装根、注册表、进程路径、PATH，不递归扫盘），**不写死路径**；两者只用标准库跑 `ocr_job.py lookup`，不需要 venv。自定义 SkillDir 也用实际 `<skill>` 的 `<cfg>`：无 config 时按 `<SkillDir 上级>\.xyocr-data\objects` 推缓存目录；若用 `-RuntimeDataDir` 另指，给快查加 `--output-dir "<RuntimeDataDir>\objects"`（PowerShell 兜底用 `-OutputDir`；有 config 时优先用它的 outputDir）。结果缓存只看源文件 `input_sha256` + 请求 scope：同一完整结果生成后，OCR 引擎/模型/DPI/调优参数变化都不再让它失效，直接拿给用户确认；结果 `schema` 仍须可被当前版本读取，用户确认门不变。
 
-- **第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。
+- **第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。原表末尾还可能有 `XYOCR_MERGE_CACHE: {...}` 内控行，同样只给主代理按 §1c 用，不能转发给用户。
 - **快查未命中**（返回 `cache_hit:false`）：`config_exists:true`、`pythonExeExists:true`、`hostProbeDone:true` 全满足→按 §1 A 用 `<py>` 跑 `prepare --show-review --skip-cache-lookup`（**刚已查过 miss，不再重复 lookup**；未命中→看 `ocr_ready`：`true` 走 B，`false` 是已初始化但缺依赖，走 §0c 最后一条快路、**不跑 BootstrapOnly**）。否则属于首次/损坏：先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建任务清单，再走下面 §0c 的 2–3 步。`hostProbeDone` 已包含在快查 JSON 中，**不要为此读 config.json**。
 - **只有快查报 `workbuddy_python_not_found`** 才用 PowerShell 兜底：用 WorkBuddy PowerShell 工具执行 `& "<skill>\scripts\wb_cache_lookup.ps1" -Path "<文件>" [-Page "<...>"] -Config "<cfg>" -ShowReview`。命中返回 JSON `cache_hit:true` + `review_path` + `env_ready`（及 `ocr_ready`/`missing_*`），用 Bash `cat "<review_path>"` 读原表（**不要拿 PowerShell 的文本当表**：工具会吞空行；内部是 `lookup --show-review --review-out`）。若 `env_ready:false`，同样立即用 PowerShell 工具按 §0c 第 3 步后台补装后再按 §4 回表；未命中照上一条分流。
 - 不预判 `visionCapable`；按第 1 节，OCR 第一遍自检不可信就立即并行启动子代理（不是固定倒计时）。AutoCAD 状态由入口 `sync_accoreconsole` 核对，不阻塞识别。
@@ -59,7 +59,7 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 
 - 本步 Bash 的 `description` 写“查找缓存，若有命中直接引用”。**若上一条 §0 的 Bash 快查刚返回 `cache_hit:false`，调用本步时加 `--skip-cache-lookup`，description 改写“未命中缓存，准备识别”；不得第二次查询同一文件的缓存。** `--skip-cache-lookup` 只跳过 result lookup；by_key / evidence 复用仍会发生，所以输出仍是 job JSON，不是表格。
 - 其他 Bash 的 `description` 也只写用户看得懂的一句白话（如「等待识别结果」「绘制用地红线」），不写 § 号、脚本名、参数或内部术语。
-- 输出以 `## 识别结果` 开头（含 `REVIEW_TOKEN=`）：结果缓存已命中；它就是 `review_result.py` 同款的完整表格。直接按 §4 展示确认——不调 `review_result.py`，不进入 B，不渲染页图、不启动 vision/OCR/子代理，也不再 `prepare`。本轮仍须确认。
+- 输出以 `## 识别结果` 开头（含 `REVIEW_TOKEN=`）：结果缓存已命中；它就是 `review_result.py` 同款的完整表格。直接按 §4 展示确认——不调 `review_result.py`，不进入 B，不渲染页图、不启动 vision/OCR/子代理，也不再 `prepare`。本轮仍须确认。若原表另带 `XYOCR_MERGE_CACHE: {...}` 内控行，按 §1c 检索并另列原合并关系，不得把该行当用户表格。
 - 否则是未命中的 job JSON（含 `job_id`）：`ocr_ready:true`（或省略）按 B 继续；`ocr_ready:false` 按 §0c 的缺依赖路径，**不要启动 B**。`--force` 按用户要求跳过缓存直接准备，不会返回命中表；若旧 worker 仍存活，`--force` 也返回该 job、不重复启动。
 - 未命中时，`prepare` 已同步渲染页图、写 `vision/request.json`（含旋转 retry 图），返回 `job_id`、`agent_name`、`request_path`、`reading_path`；无需再调 vision-request。若无 `request_path`/`agent_name`（`pages_prepared:false`）：先按 B 跑完 `run`，再调 `ocr_job.py vision-request <job_id>`。工具输出不含 `agent_prompt`；Agent 的 prompt 用下面固定模板自拼。
 
@@ -95,7 +95,17 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 - `trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。收到 `ocr_ready`+`autoread_ready:true` 时按 §2 立即 `TaskStop` 该 job 的 vision 子代理。
 - 创建 Agent 后：`batch_job.py race-wait <vision_job_ids...> --timeout-ms 30000 --config '<cfg>'`。它是 select 式并发等：`events` 里**任何一个** job 有结果就立即返回，`pending` 是还没结果的 job id；按 §2 处理 events 后，若 pending 非空就立刻再传 pending 调它。不要逐文件串行 `race_wait` 等一个完成再等下一个。
 - `not_started_job_ids`（也出现在 `failed`，`event:"ocr_not_started"`）→ 不走 vision；按 §1 B 用同一个 Bash 调用前台跑该 job 的 `ocr_job.py run`，timeout≥180000ms。后台 Bash 调用本身报错也这样回退；若前台被宿主自动转后台或超时，只看 `status`，不要重跑。
-- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不许合并 token 或合并确认。`batch_job.py status <job_id...>` 可查状态，含 worker 存活/心跳。批量表格发出前，对本次每个后台 `run` 的 `task_id` 按 §1 C 逐个 `TaskOutput(block=true)` 消费。
+- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不得合并各文件的 token 或确认回执。若批量 item 的缓存命中带 `merge_cache` 字段，按 §1c 用本轮全部图像路径 `check` 并单独确认原合并关系（它不替代各图确认）；未命中、OCR 和其余批量流程不变。`batch_job.py status <job_id...>` 可查状态，含 worker 存活/心跳。批量表格发出前，对本次每个后台 `run` 的 `task_id` 按 §1 C 逐个 `TaskOutput(block=true)` 消费。
+
+## 1c. 已确认合并的多张图像：独立合并缓存（仅图像）
+
+- 单图命中仍只看 `input_sha256 + scope`，1.2.5 旧缓存可用。新单图结果与 `index/{current,confirmed}` 带 `input_type`（`image`/`pdf`）；旧缓存无此字段时补判类型，不改变命中。只有用户明确说明这些图像属同一用地并确认顺序后才能建合并：把当前 full 单图结果路径按该顺序传给
+  `"<py>" "<skill>/scripts/merge_cache.py" save --config "<cfg>" --item "<图1单图结果>" --item "<图2单图结果>" [--note '<用户原话>']`
+  单图结果需 current full；至少两张、图像且内容不重复。新顺序自动替换涉及的旧合并。合并索引 `merges/<merge_id>.json`（`xyocr.merge_cache.v1`）只存 `sha256_order`/有序 `input_sha256` 指针和名字（`file`）及保存时快照，不含坐标，不新建持久合并 result/token；CSV/绘制输出时按 §5 用 `--merge-id` 从当前单图结果临时合成一个结果视图（不写回合并缓存）。坐标/更正/确认仍只在各自单图缓存，带合并标记的旧索引在更正后保留。
+- 命中单图缓存时输出可能多一行 `XYOCR_MERGE_CACHE: {...}`（或批量 JSON 的 `merge_cache`）——只给主代理，不发给用户。必须用本轮全部图像原文件路径运行
+  `"<py>" "<skill>/scripts/merge_cache.py" check --config "<cfg>" --image "<本轮图1>" --image "<本轮图2>" [--merge-id "<旧merge_id>"]`
+  用 `matches[].order`（有序旧关系）、`missing_inputs`、`new_inputs` 展示“此前合并：1. …；2. …”及本次缺失/新增。单图四列表格与合并关系是**两道独立确认**：先按 §4 只确认单图结果，再另列合并关系并单独问「此前合并关系是否仍按以上顺序？」（缺图/新增要说明）；`single_cache_available:false`（`status:"single_cache_unavailable"`）时不得当成单图结果齐全，按 §1A 重识别该图。不得把两句确认合并，也不得展示 `merge_id`/路径等内控字段。以 `input_sha256` 对应单图缓存，不按文件名认定；若本轮是新图、无合并标记但对话已知旧 `merge_id`，给 `check` 再加 `--merge-id "<旧merge_id>"` 查回旧组成员与缺图/新增。
+- 用户确认仍合并：`merge_cache.py confirm --merge-id "<merge_id>" --config "<cfg>" [--note '<用户原话>']`；缺少成员时照实说，不得当成齐全。新增图或改序须由用户明确给出完整新顺序，先让新增图各自完成单图识别，再用各自当前单图结果按新顺序 `save`（自动替换旧合并）。用户说不再合并：`merge_cache.py drop --merge-id "<merge_id>" --config "<cfg>" --reason '<用户原话>'`，删该合并 JSON 并清空成员单图 `current`/`confirmed` 的 `merge_id`/`merge_path`/`merge_order`/`merge_count`；单图缓存不动。之后要合并再 `save`。未获用户明确确认，不得 `save` 新序、改序或 `drop`。
 
 ## 2. 竞速结果（先到先得）
 
@@ -137,8 +147,8 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 
 ## 4. 确认（硬门禁）
 
-1. 按「交互约定」的最终回复模板，把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的点表与 issues 精简后给用户，末尾明确问「请确认是否按以上结果绘制？」（不显示 REVIEW_TOKEN）；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。
-2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`。
+1. 按「交互约定」的最终回复模板，把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的点表与 issues 精简后给用户，末尾明确问「请确认是否按以上结果绘制？」（不显示 REVIEW_TOKEN）；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。若有 §1c 的原合并缓存，单图点表确认后仍须另按 §1c 单独确认合并关系，预授权不能代替它。
+2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`（多图合并时每张单图各做一次）。
 3. 用户给更正：按其原话写 patch → `apply_corrections.py --input <saved_to> --patch <patch.json> --config <cfg>`。动作：`set_point`（x/y/page/point_id/converted_x/converted_y）、`add_point`（parcel_id/point_id/after_point_id/x/y/page）、`delete_point`、`dismiss_issue`。产生新 revision + diff + 新 review_token；自动重算面积、重验几何 issue，并复核重复点号/面积差等指标；按「交互约定」的最终回复模板重新展示并**再次确认**；旧 token 返回 `STALE_REVIEW_RESULT`。更正后旧预授权失效。
 4. 用户指定宗地：`result_select.py --input <saved_to> --parcel '<条件>' --config <cfg>` 生成独立 scope；仍展示确认；不继承父预授权。
 5. `review_result.py --limit N` 是截断视图（`partial`，不给可绘图 token）；完整确认必须不带 --limit。`--json` 输出 review_state/markdown/token。
@@ -150,6 +160,10 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 "<py>" "<skill>/scripts/export_coords.py" --input "<saved_to>" --format csv --output "<目标.csv>" --config "<cfg>"
 ```
 
+- **已确认多图合并只能整套输出**：有 `merge_id` 且用户要导出/绘制时，不逐图 `--input`；改用：
+  `"<py>" "<skill>/scripts/export_coords.py" --merge-id "<merge_id>" --format csv --output "<目标.csv>" --config "<cfg>"`
+  `"<py>" "<skill>/scripts/draw_dwg.py" --merge-id "<merge_id>" [--deliver-dir "<目录>"] --config "<cfg>"`
+  一条命令生成同一份 CSV 或同一套 DWG/DXF；`--input` 与 `--merge-id` 二选一。输出按合并缓存有序单图 `full` 的**当前**结果现场合成：按确认顺序拼接、跨图边界去重、order 连续重编号，单宗地合成同一闭合红线；合并索引仍只存指向且不落盘合并坐标。成员的单图结果更正后需按 §4 重新确认该图，后续输出自动采用新修订。`draw_dwg --merge-id` 校验所有成员 current 单图结果已 confirmed（或有效预授权），不需要/不使用单图 `--confirm-token`；缺成员会报 `MERGED_MEMBER_UNCONFIRMED`/`MERGE_MEMBER_CACHE_MISSING`，先补确认/重识别；合并后新出现未决 blocking issue 会报 `MERGED_VIEW_BLOCKED`，先核对并更正单图。每张单图结果必须只有一个宗地，否则报 `MERGED_MULTI_PARCEL_UNSUPPORTED`，不得猜并。`export_coords --merge-id` 仍是不写回执的只读旁路（主流程在确认后导出）。
 - draw 先校验 current revision、token/预授权，再校验 `--parcel`、`--order`、分组与绘图资产；这些都通过后才写确认回执再绘图。同一 revision/token 的重复确认返回原回执（不多写一份）。校验失败退出码 1、`ok:false`，也不写新的确认回执。FILEDIA 两次恢复失败也会 `ok:false` 且 `error` 含 `FILEDIA_NOT_RESTORED`，但 DWG/DXF 已写出并保留（`dwg_path`/`dxf_path`、`artifacts_written:true`）：向用户说明文件已生成，并请其先检查 AutoCAD 的 FILEDIA 已回到 1。
 - 默认输出到工作区 `<artifact_base>.dwg` + `.dxf`；红线闭合，图层 `arch-site`（色 1）、线型 `ACAD_ISO05W100`；`swapXY=true` 时 CAD x=表 Y、CAD y=表 X。无 AutoCAD 时 OCR/复核/CSV 正常；draw 返回 `autocad.state=not_found`。
 - 用户只说“保存 CSV”且未给路径：直接写会话工作区 `<原文件名去扩展名>.csv`（成功才 `present_files`）；CSV 导出不需要先 `confirm_result`。`export_coords.py` 是只读旁路：不校验 current revision 或确认回执，只转换传入 JSON（通常传当前 `<saved_to>`）；`--parcel` 只是内存子集、不注册 scope。
@@ -163,8 +177,8 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
 
 ## 7. 缓存 / 范围 / 排错
 
-- 缓存键 `input_sha256 + scope`（full、pages:<0-based>、parcel:<ids>）；`latest.json` 只指用户确认过的 full 结果；revision 文件永不覆盖，确认只对当前 revision/token 有效；`--out` 拒绝覆盖已有文件。
+- 缓存键 `input_sha256 + scope`（full、pages:<0-based>、parcel:<ids>）；`latest.json` 只指用户确认过的 full 结果；revision 文件永不覆盖，确认只对当前 revision/token 有效；`--out` 拒绝覆盖已有文件。单图记录另带 `input_type` 和可选合并标记，合并流程、旧缓存兼容与清理见 §1c。
 - 单文件优先入口是 §0 的 Bash 快查：`wb_cache_lookup.sh` 用 WorkBuddy 自带 Python 跑 `ocr_job.py lookup`（标准库，无需 venv），命中 stdout 直接打印整表 + `REVIEW_TOKEN`（不建 job、不渲染页图、不启动 OCR/子代理）。未命中后已初始化走 §1 A 的 `prepare --show-review`（命中就用已有结果；未命中才准备识别）。仅快查报 `workbuddy_python_not_found` 才用 PowerShell 兜底：`wb_cache_lookup.ps1 -ShowReview` 回 JSON `cache_hit:true`+`review_path`，用 Bash `cat "<review_path>"` 读 UTF-8 文件（PowerShell 工具会吞空行，不能直接复制其文本）。`prepare` 不带 `--show-review` 时仍输出原 JSON，`batch_job.py` 流程不变。
 - `ok:false` 才是请求级失败：把 error/hint 告诉用户。`ok:true` 但 `needs_correction` 是待核对草稿，别丢。
-- 数据在 `outputDir`（安装默认 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\objects`）：`jobs/<job_id>/`（state.json、vision/...）、`evidence/<sha12>-<scope>/`（evidence.json、pages/page-NNN.png）、`sources/<sha12>-<原文件名>`（按完整 sha 去重的输入副本）、`index/{current,confirmed}/`、`confirmations/`、`readings/`。初稿 `<artifact_base>.json`，更正 `<artifact_base>-rNN.json`；CSV/DWG/DXF 默认写会话工作区或 `--deliver-dir`。
+- 数据在 `outputDir`（安装默认 `%USERPROFILE%\.workbuddy\skills\.xyocr-data\objects`）：`jobs/<job_id>/`（state.json、vision/...）、`evidence/<sha12>-<scope>/`（evidence.json、pages/page-NNN.png）、`sources/<sha12>-<原文件名>`（按完整 sha 去重的输入副本）、`index/{current,confirmed}/`、`confirmations/`、`readings/`、`merges/`（合并索引）。初稿 `<artifact_base>.json`，更正 `<artifact_base>-rNN.json`；CSV/DWG/DXF 默认写会话工作区或 `--deliver-dir`。
 - 日志在 `logDir`（安装默认同级的 `logs`）：`activity.log`（成功一行）；严重错误才写 `draw_dwg.log`、`draw_dwg_accore.log`、`autocad-preflight.log`、`upgrade.log`。

@@ -23,6 +23,7 @@ from geometry_rules import (COORD_LIMIT, coord_ok, dedupe_points, geometry_condi
 from ocr_contract import READING_SCHEMA, READING_SCHEMA_VERSION, RESULT_SCHEMA
 from path_util import atomic_write_json, atomic_write_text
 from review_state import is_open, issue_brief, refresh_review_state
+from result_store import normalize_input_type, filename_input_type
 
 VALID_SOURCES = ("vision", "ocr_text", "both", "user")
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
@@ -158,6 +159,20 @@ def build_result(reading, evidence=None, evidence_path=None, cfg=None,
         raise ValueError("input_sha256 is required (reading or evidence)")
     sha = require_input_sha(sha)
     fname = str(filename or (evidence or {}).get("file") or reading.get("file") or "user-input")
+    input_type = normalize_input_type(reading.get("input_type"))
+    if not input_type:
+        meta = (evidence or {}).get("meta") if isinstance((evidence or {}).get("meta"), dict) else {}
+        input_type = normalize_input_type(meta.get("input_type"))
+    if not input_type:
+        page_sources = {str(p.get("source") or "") for p in ((evidence or {}).get("pages") or [])
+                        if isinstance(p, dict)}
+        if "pdf_render" in page_sources:
+            input_type = "pdf"
+        elif "input_image" in page_sources:
+            input_type = "image"
+    if not input_type:
+        input_type = filename_input_type(fname)
+    input_type = input_type or "unknown"
     issues = normalize_reading_issues(reading)
     book = _IssueBook(issues)
     tokens, page_ids = _evidence_index(evidence)
@@ -300,7 +315,8 @@ def build_result(reading, evidence=None, evidence_path=None, cfg=None,
     for par in built:
         all_points.extend(par.pop("_kids"))
     doc = {"schema": RESULT_SCHEMA, "reading_schema_version": READING_SCHEMA_VERSION,
-           "input_sha256": sha, "file": fname, "created_at": created_at or datetime.now().astimezone().isoformat(timespec="seconds"),
+           "input_sha256": sha, "input_type": input_type, "file": fname,
+           "created_at": created_at or datetime.now().astimezone().isoformat(timespec="seconds"),
            "revision": 0, "source": src, "trusted": trusted if isinstance(trusted, bool) else None,
            "points": all_points, "parcels": built, "issues": issues,
            "pages": [], "page_index": [], "reading_evidence_ref": evidence_path}
