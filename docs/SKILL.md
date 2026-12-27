@@ -2,10 +2,10 @@
 name: xyocr
 display_name: xyocr 绘制用地红线
 display_name_en: xyocr identify and draw land red line
-description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.6 版现已支持多图输入合并为同一用地。
-description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.6 版现已支持多图输入合并为同一用地。
-description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.6 now supports merging multiple image inputs into the same land parcel.
-version: 1.2.6
+description: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.7 版加快了某些情况下的运行速度。
+description_zh: 从图像或 PDF 识别、导出用地坐标 (X,Y) 并调用本机 AutoCAD 绘制用地红线。1.2.7 版加快了某些情况下的运行速度。
+description_en: Identify and export land coordinates (X,Y) from images or PDFs and invoke local AutoCAD to draw land red line. Version 1.2.7 speeds up execution in some situations.
+version: 1.2.7
 author: 李靖康
 allowed-tools: Bash, Read, Agent, TaskStop, ViewImage, PowerShell
 examples_zh:
@@ -18,7 +18,7 @@ examples_en:
   - Draw a closed redline DWG after I confirm the result
 ---
 
-# xyocr 1.2.6
+# xyocr 1.2.7
 
 `<skill>`=技能目录；`<py>`=`<skill>\venv\Scripts\python.exe`（安装器默认）；`<cfg>`=`<skill>\config.json`。
 
@@ -27,19 +27,19 @@ WorkBuddy 的 Bash 工具按 bash 语法；`.ps1` 一律用 **PowerShell 工具*
 ## 交互约定
 
 - **读图顺序**：先由 Viewimage 子代理尝试读图；只有 §2 的主代理看图条件（子代理不可用/仍存疑）成立时，才由主代理查看存疑页。
-- **静默、不写 Markdown 日志**：用户明确要求本技能不写任何 Markdown 日志、工作记忆或进度/说明文档（包括 WorkBuddy 的 `<workspace>\.workbuddy\memory\*.md`）；只由脚本写 JSON/CSV/DWG/DXF/运行日志。不要输出思考过程、分析、计划或进度，直接调用工具，只在最后按 §4 回表；不复述工具 JSON。
-- `draw_dwg.py` 只在用户确认当前结果后调用。用户本轮开头已明确预授权「无存疑点的结果直接绘制，存疑的再确认」时，提交时加 `--preauthorize-ready --preauthorize-note '<用户原话>'`；只有 `preauthorize_ready:true` 且无未决 issue 的 `ready` 结果可免确认直接 draw。有 issue 仍逐条展示并确认；更正或选宗地后旧预授权失效，需重新确认。
-- **最终回复**：第一句「已识别 N 个点 / N 宗地，请确认是否按以下结果绘制？」，空一行后只列「序号 | 点号 | X | Y」四列点表（模板：`| 序号 | 点号 | X | Y |`），有未决 issue 时在表后按原 message 用白话逐条说明（页码写「第 N 页」），末尾只问「请确认是否按以上结果绘制？」。**不得显示 `REVIEW_TOKEN=` 行或 token 值**；saved_to、文件路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking 等内部字段也不给用户看，不复述工具 JSON，不加“接下来我会…”之类播报。坐标和点号照原表逐字抄，不改数、不四舍五入、不省点。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。若 §1c 有原合并记录，按 §1c 另起一段单独确认合并关系，不能把它合成单图结果的确认问句。
-- 回复聚焦识别结果，不展开子代理、TaskStop 或竞速细节；后台 OCR 的 `task_id` 与收尾按 §1 C 用 `TaskOutput(block=true)` 消费。`<task-notification>`/`<teammate-message>` 是宿主通知，不针对通知文字另写回复。
+- **静默、不写 Markdown 日志**：用户明确要求本技能不写任何 Markdown 日志、工作记忆或进度/说明文档（包括 WorkBuddy 的 `<workspace>\.workbuddy\memory\*.md`）；只由脚本写 JSON/CSV/DWG/DXF/运行日志。不要输出思考过程、分析、计划、进度或校验推理旁白，直接调用工具，只在最后按 §4 回表；不复述工具 JSON。
+- `draw_dwg.py` 的默认门禁是用户确认当前结果。**本轮消息没有用户自己明确作出的免确认授权时，不得使用预授权选项；技能示例和模型推测都不算授权。** 仅用户在本轮消息中明确授权后，才按脚本 CLI（`--preauthorize-ready`，note 只填用户原话）使用；脚本仍校验 `preauthorize_ready` 且无未决 issue。有 issue、更正或选宗地后须重新确认。
+- **最终回复**：无 §1c 合并组时，第一句「已识别 N 个点 / N 宗地，请确认是否按以上结果绘制？」，空一行后按文件分别列点表：每组一行加粗文件名小标题，空一行后是该组自己的「序号 | 点号 | X | Y」四列点表（模板：`| 序号 | 点号 | X | Y |`），每组序号从 1 起，不得把所有文件拼成一张总表，也不得设「文件」列；有未决 issue 时在表后按原 message 用白话逐条说明（页码写「第 N 页」，不要补写自己的验算、推理或方法说明），末尾只问「请确认是否按以上结果绘制？」。**有 §1c 合并组时改用 §1c 的合并组模板，不得再问「请确认是否按以上结果绘制？」。** **不得显示 `REVIEW_TOKEN=` 行或 token 值**；saved_to、文件路径、revision、source、certainty、状态、门禁、issue_id、kind、blocking 等内部字段也不给用户看，不复述工具 JSON，不加“接下来我会…”之类播报。坐标和点号照原表逐字抄，不改数、不四舍五入、不省点。最终回复不使用“复核/一致/边长/鞋带/闭合长度/图注差值/合计亩/面积一致”等措辞，也不自行用边长或面积复核；用户确认过就照发。原表自带的面积/亩等文字不算禁用词，不得删改。`review_state.status!=ready` 时如实列出 blocking issue，不说“无问题”。若 §1c 有原合并记录，按 §1c 另段分别确认单图结果与合并关系，不能把它合成单图结果的确认问句。
+- 回复聚焦识别结果，不展开子代理、TaskStop 或竞速细节；后台 OCR 的 `task_id` 与收尾按 §1 C 尽早 `TaskOutput` 消费。`<task-notification>`/`<teammate-message>` 是宿主通知：**已发过点表后收到它们，不回复任何文字（任何收尾/补充句都不说），也不重发点表、序号或确认问句；到本轮最后一段确认内容为止，直接结束。**
 - 每次只读当前步骤所需输出一次；除首次使用或脚本报缺配置外，不先 Read config.json、不 Glob 目录、不跑 readiness/probe，也不重复 cat evidence/state。
 
-- **精简点表**：从 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）的返回里取数，按文件顺序重排成上面的四列点表；不整段粘贴 `--show-review` 原文。多宗地加「宗地」列，多页加「页码」列。点号、X、Y 逐字照抄，不改数。
+- **精简点表**：从 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）的返回里取数；不整段粘贴 `--show-review` 原文。**多文件必须逐文件分表**：按文件顺序写一行加粗文件名作小标题，空一行后放该文件自己的「序号 | 点号 | X | Y」四列表，序号每份从 1 起；不得把所有文件的点合成一张总表，也不得加「文件」列。**§1c 的合并组例外：该组所有成员按合并顺序列成一张合并组表（见 §1c），不得拆回多张单图表。** 未合并文件仍逐文件分表。普通文件的组内多宗地加「宗地」列，多页加「页码」列。点号、X、Y 逐字照抄，不改数。
 
 ## 0. 开始前：已初始化直接查；首次/损坏先查缓存
 
 WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（常见安装根、注册表、进程路径、PATH，不递归扫盘），**不写死路径**；两者只用标准库跑 `ocr_job.py lookup`，不需要 venv。自定义 SkillDir 也用实际 `<skill>` 的 `<cfg>`：无 config 时按 `<SkillDir 上级>\.xyocr-data\objects` 推缓存目录；若用 `-RuntimeDataDir` 另指，给快查加 `--output-dir "<RuntimeDataDir>\objects"`（PowerShell 兜底用 `-OutputDir`；有 config 时优先用它的 outputDir）。结果缓存只看源文件 `input_sha256` + 请求 scope：同一完整结果生成后，OCR 引擎/模型/DPI/调优参数变化都不再让它失效，直接拿给用户确认；结果 `schema` 仍须可被当前版本读取，用户确认门不变。
 
-- **第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。原表末尾还可能有 `XYOCR_MERGE_CACHE: {...}` 内控行，同样只给主代理按 §1c 用，不能转发给用户。
+- **单文件第一动作：Bash 快查（不要先 ls/读 config）**：用 Bash 工具跑 `bash "<skill>/scripts/wb_cache_lookup.sh" --path "<文件>" [-Page "<1-based页/范围>"] --config "<cfg>" --show-review`。它自行找到 WorkBuddy 自带 Python，不经过 PowerShell；命中时已自动做依赖快检。stdout 是完整原表（空行完好）→按 §4 出表。**若原表末尾出现 `XYOCR_ENV_NOT_READY: {...}` 行：不要转发该行，立即用 PowerShell 工具按 §0c 第 3 步（`run_in_background:true` 的完整 `install_skill.ps1`）后台补装，然后照常按 §4 回表，不等待、不重复启动**。环境完整时没有这一行。原表末尾还可能有 `XYOCR_MERGE_CACHE: {...}` 内控行，同样只给主代理按 §1c 用，不能转发给用户。 此命令只收单个文件；目标是目录时直接 §1b `prepare-dir`，不要拿目录路径跑它。
 - **快查未命中**（返回 `cache_hit:false`）：`config_exists:true`、`pythonExeExists:true`、`hostProbeDone:true` 全满足→按 §1 A 用 `<py>` 跑 `prepare --show-review --skip-cache-lookup`（**刚已查过 miss，不再重复 lookup**；未命中→看 `ocr_ready`：`true` 走 B，`false` 是已初始化但缺依赖，走 §0c 最后一条快路、**不跑 BootstrapOnly**）。否则属于首次/损坏：先显示“xyocr 正在初始化，将花费时间下载 OCR 模型及配套环境，请耐心等待”并建任务清单，再走下面 §0c 的 2–3 步。`hostProbeDone` 已包含在快查 JSON 中，**不要为此读 config.json**。
 - **只有快查报 `workbuddy_python_not_found`** 才用 PowerShell 兜底：用 WorkBuddy PowerShell 工具执行 `& "<skill>\scripts\wb_cache_lookup.ps1" -Path "<文件>" [-Page "<...>"] -Config "<cfg>" -ShowReview`。命中返回 JSON `cache_hit:true` + `review_path` + `env_ready`（及 `ocr_ready`/`missing_*`），用 Bash `cat "<review_path>"` 读原表（**不要拿 PowerShell 的文本当表**：工具会吞空行；内部是 `lookup --show-review --review-out`）。若 `env_ready:false`，同样立即用 PowerShell 工具按 §0c 第 3 步后台补装后再按 §4 回表；未命中照上一条分流。
 - 不预判 `visionCapable`；按第 1 节，OCR 第一遍自检不可信就立即并行启动子代理（不是固定倒计时）。AutoCAD 状态由入口 `sync_accoreconsole` 核对，不阻塞识别。
@@ -80,32 +80,36 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
   - `ocr_signal:"stalled"`（见过 pid 且存活、心跳也停了超过 `--stall-ms`，默认 20s）→ `launch_vision`；`--stall-ms` 可调。`--timeout-ms`（默认 120000）只是防死锁安全上限，正常不传。
   - `failed/cancelled` → `launch_vision`。
 - **两路各自重试**：OCR 对 `autoread_ready:false` 自动依次试 90/180/270° 旋转、再试 2× LANCZOS 放大插值（看 `auto_rotation`/`auto_upscale` 与更新后的 `evidence_json`）。`wait-trusted` 返回 `launch_vision` 后不要取消 OCR，也不要再手动 `rotate-retry`。
-- `wait-trusted` 返回 `launch_vision` 后，`vision/request.json` 的 `retry_images` 含 rotation / upscale / zoom 候选（**都是可选的，不是每类都要跑**；大图用 size-safe 的 zoom 条带，避免 3840px 被拒）。子代理先看原图，看不清再按需挑 1–2 张；仍不可信才 `trusted:false`；其 `reading.json` 顶层必须带 `viewed_images`（实际 ViewImage 成功的绝对路径）。任何 `autoread_ready:false` 都不算可信；OCR 必须在全部重试后才可 `autoread_ready:true`。两路都不可信才由主代理按 §2 的硬门处理。
+- `wait-trusted` 返回 `launch_vision` 后，`vision/request.json` 的 `retry_images` 含 rotation / upscale / overview / zoom 候选（**都是可选的，不是每类都要跑**；大图有 size-safe 的 overview 缩略与 zoom 网格块，避免 3840px 被拒；超限的旋转候选不列出）。子代理先看原图，看不清再按需挑 1–2 张；仍不可信才 `trusted:false`；其 `reading.json` 顶层必须带 `viewed_images`（实际 ViewImage 成功的绝对路径）。任何 `autoread_ready:false` 都不算可信；OCR 必须在全部重试后才可 `autoread_ready:true`。两路都不可信才由主代理按 §2 的硬门处理。
 
-**C. 最终回复前消费后台 OCR 任务**
+**C. 后台 OCR 任务：尽早 TaskOutput 消费，迟到通知不重发**
 
-- **只针对 OCR `run`**：Bash `run_in_background:true` 返回的宿主 `task_id`（不是 `job_id`）在启动时记下，并与 job 配对；批量时逐个记。补装安装任务的 task_id 不在此列，别在最终回复前 `TaskOutput(block=true)` 等它。
-- 发出含坐标表的最终回复前，对本次启动且未消费的每个后台 `run` 调用 `TaskOutput(task_id="<task_id>", block=true, timeout=300000)`，等它返回 `completed`/`failed`/`cancelled` 终态；若仍 `running`，继续用 `block=true` 等。这样 WorkBuddy 会把后台结果标为已消费，表格之后不会再因 `<task-notification>` 另起一轮过程回复。
-- `ocr_trusted`、`ocr_ready`、`vision_ready`、`both_untrusted` 等各条路径都适用：在发送表格或最终结论前完成该消费；vision 已胜/已取消 OCR 时，也按 task_id 等它到终态。`TaskOutput` 的输出不复述、不重新提交、不再生成确认问题；坐标表与确认问题只发一次。
+- **只针对 OCR `run`**：Bash `run_in_background:true` 返回的宿主 `task_id`（不是 `job_id`）在启动时记下，并与 job 配对；批量时逐个记。补装安装任务的 task_id 不在此列，别对它调用 §1 C 的 `TaskOutput`。
+- **不要用 `block=true` 等未决的 `run`**：`wait-trusted` 的 `launch_vision` 仍须先按 §2 创建 Agent 并 `race_wait`。`gate` 或 `wait-trusted` 返回后，先对本次启动的每个后台 `run` 的 `task_id` 各调一次 **`TaskOutput(block=false)`**（不阻塞）：终态（`completed`/`failed`/`cancelled`）即已消费，仍 `running` 的先放着。此后**每得到一个 job 的竞速结论**（`race_wait` 返回 `vision_ready` / `ocr_ready` / `both_untrusted`，按 §2 处理完该 job 的 TaskStop/取消/autoread 后）立即对该 `task_id` 调 `TaskOutput(block=true, timeout=300000)` 到终态。**不要攒到最终回复前才查**：WorkBuddy 会清理较早的 task 记录，晚查只得到 `No task found with ID`，迟到通知会在表后再次唤醒你。`TaskOutput` 只为清理宿主 task 记录，**不是再取一次数据**：表内坐标只取 `autoread`/`race_wait` 已给出的结果，绝不复述或采用 `TaskOutput` 的运行输出。
+- `ocr_trusted`、`ocr_ready`、`vision_ready`、`both_untrusted` 等各条路径都适用；任何非竞速路径（`ocr_not_started` 前台重跑成功、`vision_unavailable`/`timeout` 后取得结果等）在落表前也要确认对应 task 已终态/已消费；vision 已胜/已取消 OCR 时，也按 task_id 等它到终态。`TaskOutput` 的输出不复述、不重新提交、不再生成确认问题；坐标表与确认问题只发一次。
+- 若 `TaskOutput` 返回 `No task found`：不要重试同一 ID；用 `ocr_job.py status <job_id>` 确认该 job 已完成（`evidence_ready`/`failed`/`cancelled`）后照常发一次表。**若点表已经发出才收到 `<task-notification>`/`<teammate-message>`，不回复任何文字、不调用工具、不重发点表/序号/确认问句**（多条通知也只当同一件事）；到本轮最后一段确认内容为止，直接结束。若 status 仍显示 `running`，按 §1 B 继续等它，不要空转重试 `TaskOutput`。正常表格与确认问句全程只出现一次。
 
 ## 1b. 多文件批量：整批并行，不逐文件等待
 
 - `batch_job.py prepare-dir '<目录>' --config '<cfg>'`；对话附件用 `batch_job.py prepare-files <路径...> --config '<cfg>'`（可混合目录/通配符，不用 `ls`）。返回紧凑列表（file/job_id/agent_name/request_path/page_count/input_sha256/...；不含 agent_prompt）；`--recursive` 才递归。
 - **逐个受管后台启动未缓存 job**：`cache_hit:true` 的 item 用 `saved_to` 调 `review_result.py --input <saved_to> --config <cfg>` 取表并确认，不启动 OCR；对 `prepare-files` 返回的每个 `ok:true` 且非 `cache_hit` 的 job，分别用 Bash 工具 `run_in_background:true` 启动 `ocr_job.py run <job_id> --config <cfg>`（每个 job 一条调用）。再 `batch_job.py gate <job_id...> --config '<cfg>'` 并发等第一遍事件；`gate` 只等待、不启动 worker。读返回 `trusted_job_ids` / `vision_job_ids` / `vision` / `failed` / `not_started_job_ids`（默认不含 `items`）。
-- `trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。收到 `ocr_ready`+`autoread_ready:true` 时按 §2 立即 `TaskStop` 该 job 的 vision 子代理。
+- **`gate` 返回后先按 §1 C 对本次全部后台 `run` 的 `task_id` 各调一次 `TaskOutput(block=false)`（不阻塞；终态即已消费），再继续本行：** `trusted_job_ids` → 逐个 `ocr_job.py autoread`；`vision_job_ids` → **在同一条回复里一次性为所有 job 建 Agent**（`run_in_background:true`，name 用 `vision[].agent_name`，prompt 用上面的固定模板代入 `request_path`/`reading_path`），不要一个等一个。收到 `ocr_ready`+`autoread_ready:true` 时按 §2 立即 `TaskStop` 该 job 的 vision 子代理。
 - 创建 Agent 后：`batch_job.py race-wait <vision_job_ids...> --timeout-ms 30000 --config '<cfg>'`。它是 select 式并发等：`events` 里**任何一个** job 有结果就立即返回，`pending` 是还没结果的 job id；按 §2 处理 events 后，若 pending 非空就立刻再传 pending 调它。不要逐文件串行 `race_wait` 等一个完成再等下一个。
 - `not_started_job_ids`（也出现在 `failed`，`event:"ocr_not_started"`）→ 不走 vision；按 §1 B 用同一个 Bash 调用前台跑该 job 的 `ocr_job.py run`，timeout≥180000ms。后台 Bash 调用本身报错也这样回退；若前台被宿主自动转后台或超时，只看 `status`，不要重跑。
-- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不得合并各文件的 token 或确认回执。若批量 item 的缓存命中带 `merge_cache` 字段，按 §1c 用本轮全部图像路径 `check` 并单独确认原合并关系（它不替代各图确认）；未命中、OCR 和其余批量流程不变。`batch_job.py status <job_id...>` 可查状态，含 worker 存活/心跳。批量表格发出前，对本次每个后台 `run` 的 `task_id` 按 §1 C 逐个 `TaskOutput(block=true)` 消费。
+- 每个文件仍是独立 job / 结果 / `review_token` / 确认门禁，不得合并各文件的 token 或确认回执。若批量 item 的缓存命中带 `merge_cache` 字段，按 §1c 用本轮全部图像路径 `check` 并单独确认原合并关系（它不替代各图确认）；未命中、OCR 和其余批量流程不变。`batch_job.py status <job_id...>` 可查状态，含 worker 存活/心跳。本次每个后台 `run` 的 `task_id` 按 §1 C：`gate` 返回后先 `TaskOutput(block=false)` 查一次，未决的等该 job 竞速结论出来并按 §2 处理完后立刻 `TaskOutput(block=true)` 到终态。
 
 ## 1c. 已确认合并的多张图像：独立合并缓存（仅图像）
 
 - 单图命中仍只看 `input_sha256 + scope`，1.2.5 旧缓存可用。新单图结果与 `index/{current,confirmed}` 带 `input_type`（`image`/`pdf`）；旧缓存无此字段时补判类型，不改变命中。只有用户明确说明这些图像属同一用地并确认顺序后才能建合并：把当前 full 单图结果路径按该顺序传给
   `"<py>" "<skill>/scripts/merge_cache.py" save --config "<cfg>" --item "<图1单图结果>" --item "<图2单图结果>" [--note '<用户原话>']`
   单图结果需 current full；至少两张、图像且内容不重复。新顺序自动替换涉及的旧合并。合并索引 `merges/<merge_id>.json`（`xyocr.merge_cache.v1`）只存 `sha256_order`/有序 `input_sha256` 指针和名字（`file`）及保存时快照，不含坐标，不新建持久合并 result/token；CSV/绘制输出时按 §5 用 `--merge-id` 从当前单图结果临时合成一个结果视图（不写回合并缓存）。坐标/更正/确认仍只在各自单图缓存，带合并标记的旧索引在更正后保留。
-- 命中单图缓存时输出可能多一行 `XYOCR_MERGE_CACHE: {...}`（或批量 JSON 的 `merge_cache`）——只给主代理，不发给用户。必须用本轮全部图像原文件路径运行
+- **合并组待复核表（1.2.6 设计）**：`check` 返回 `matches` 或用户要求合并时，整组按合并顺序用**一张合并组表**展示（不得只展示本次上传的单图表，也不得拆回多张单图表）：表头 `| 序号 | 宗地 | 点号 | X | Y |`（多页再加「页码」列），序号组内连续 1..N，「宗地」列依次写 `图1`、`图2`…（下方按顺序列文件名）。**本轮上传的成员整行加粗，`宗地`格写 `**图1（本次）**`；其余成员正常字重。** 未上传成员若有当前缓存，可从 `matches[].order[].saved_to` 结果取点；各成员未决 issue 仍按原 message 逐条用白话列出（标明对应图号），不得只对本次上传图负责。`single_cache_available:false` 时不得当成结果齐全：该图若本轮已上传，按 §1A 重识别；若本轮未上传，说明缺哪张并请用户提供；补全前不得编造或绘制。首句写「已识别 N 个点 / N 宗地，以下为合并组待确认结果。」（N 按成员单图合计）；未合并文件仍逐文件分表。
+- **合并组确认话术**：同一回复中，表后先问「请确认单图结果是否正确。」（缺图/新增要说明；已有有效免确认授权且无未决 issue 的单图可不再问，其余照问），再另起一段列合并关系并问「请确认合并关系是否正确。」：新合并写“将按以下顺序记为同一用地：1. …；2. …。”，原合并写“此前合并：1. …；2. …（本次未提供图2）。”。**合并组不得问「请确认是否按以上结果绘制？」**；这两问是**两道独立确认**，不得把两句确认合并，任一项未明确确认前不得绘制。
+- **合并组确认后才绘制**：两项确认后分两支：**新合并**（尚无 merge_id）先对尚未有效确认的成员 `confirm_result`，再用成员当前单图结果按确认顺序 `merge_cache.py save`（`save` 写入即关系确认，不再 confirm）→ `draw_dwg.py --merge-id`；**已有合并**对尚未有效确认的成员 `confirm_result` → `merge_cache.py confirm` → `draw_dwg.py --merge-id`。新合并两问确认前不得 `save` 或绘制；已有合并任一确认前不得绘制。预授权只能免单图确认，不能代替合并关系确认。仅确认单图结果不等于解除合并，不得据此 `drop` 或绘制。用户明确说“只绘制这一张/只画本图，不合并”或同时说“取消合并，确认本图坐标”时：有 merge_id 先 `drop`，新合并尚未 save 就无需 drop，再只确认并绘制当前单图（有 blocking issue 仍按 §4）；只取消合并而未确认单图结果时先问单图、不绘制。
+- 命中单图缓存时输出可能多一行 `XYOCR_MERGE_CACHE: {...}`（或批量 JSON 的 `merge_cache`）——只给主代理，不发给用户。只要 `check` 的 `matches` 非空，就必须按下面“合并组待复核表”整组展示，**不得只按本次上传的单图出表（只上传一张时也一样）**。必须用本轮全部图像原文件路径运行
   `"<py>" "<skill>/scripts/merge_cache.py" check --config "<cfg>" --image "<本轮图1>" --image "<本轮图2>" [--merge-id "<旧merge_id>"]`
-  用 `matches[].order`（有序旧关系）、`missing_inputs`、`new_inputs` 展示“此前合并：1. …；2. …”及本次缺失/新增。单图四列表格与合并关系是**两道独立确认**：先按 §4 只确认单图结果，再另列合并关系并单独问「此前合并关系是否仍按以上顺序？」（缺图/新增要说明）；`single_cache_available:false`（`status:"single_cache_unavailable"`）时不得当成单图结果齐全，按 §1A 重识别该图。不得把两句确认合并，也不得展示 `merge_id`/路径等内控字段。以 `input_sha256` 对应单图缓存，不按文件名认定；若本轮是新图、无合并标记但对话已知旧 `merge_id`，给 `check` 再加 `--merge-id "<旧merge_id>"` 查回旧组成员与缺图/新增。
-- 用户确认仍合并：`merge_cache.py confirm --merge-id "<merge_id>" --config "<cfg>" [--note '<用户原话>']`；缺少成员时照实说，不得当成齐全。新增图或改序须由用户明确给出完整新顺序，先让新增图各自完成单图识别，再用各自当前单图结果按新顺序 `save`（自动替换旧合并）。用户说不再合并：`merge_cache.py drop --merge-id "<merge_id>" --config "<cfg>" --reason '<用户原话>'`，删该合并 JSON 并清空成员单图 `current`/`confirmed` 的 `merge_id`/`merge_path`/`merge_order`/`merge_count`；单图缓存不动。之后要合并再 `save`。未获用户明确确认，不得 `save` 新序、改序或 `drop`。
+  用 `matches[].order`（有序旧关系）、`missing_inputs`、`new_inputs` 展示“此前合并：1. …；2. …”及本次缺失/新增；`present:true` 表示本轮上传，不按文件名判断。单图结果与合并关系是**两道独立确认**：按 §1c 合并组表分两段询问，不得把两句确认合并，也不得展示 `merge_id`/路径等内控字段；`single_cache_available:false`（`status:"single_cache_unavailable"`）时不得当成结果齐全：成员本轮已上传则按 §1A 重识别，未上传则说明缺哪张并请用户提供，补全前不得绘制。 以 `input_sha256` 对应单图缓存，不按文件名认定；若本轮是新图、无合并标记但对话已知旧 `merge_id`，给 `check` 再加 `--merge-id "<旧merge_id>"` 查回旧组成员与缺图/新增。
+- 用户确认仍合并（已有合并）：`merge_cache.py confirm --merge-id "<merge_id>" --config "<cfg>" [--note '<用户原话>']`；缺少成员时照实说，不得当成齐全。新增图或改序须由用户明确给出完整新顺序，先让新增图各自完成单图识别，再用各自当前单图结果按新顺序 `save`（自动替换旧合并）。用户说不再合并（包括明确只绘制当前单图）：`merge_cache.py drop --merge-id "<merge_id>" --config "<cfg>" --reason '<用户原话>'`，删该合并 JSON 并清空成员单图 `current`/`confirmed` 的 `merge_id`/`merge_path`/`merge_order`/`merge_count`；单图缓存不动。之后要合并再 `save`。未获用户明确确认，不得 `save` 新序、改序或 `drop`；新合并的首次写入走上文 save，不先调用 confirm。
 
 ## 2. 竞速结果（先到先得）
 
@@ -138,17 +142,26 @@ WorkBuddy 自带 Python 由 Bash 快查脚本 / PowerShell 兜底动态查找（
  "issues":[{"kind":"ambiguous_coordinate","blocking":true,"page":0,"point_id":"A2","message":"…"}]}
 ```
 
-- OCR 读数每点 `evidence_refs` 引用 `ocr:tNNNN` 或 `page-NNN`，`source:"ocr_text"`；视觉读数 `evidence_refs` 用 `page-NNN`、`source:"vision"`（无需 OCR evidence）。`low` certainty 会自动 blocking；`trusted` 由读数者判断。**不得按序号/边长猜点号**；OCR 文本没有的点号会产生 blocking `point_id_unverified`。自动读数还要求所有点号与 x/y token 置信度 ≥0.90，否则标 low/blocking 并回退。
+- **读数提交（先看此表，不要为查规则读 `reading_submit.py` 源码）**：
+
+| 场景 | source | --evidence | 每点 evidence_refs | 硬性要求 |
+|---|---|---|---|---|
+| OCR token 点号、X/Y 齐全 | `ocr_text` | 必传 | 可解析的 `ocr:tNNNN` 等 | 点号须出现在 OCR 文本，否则 blocking `point_id_unverified` |
+| OCR 与看图结合、点号全有 OCR token | `both` | 必传 | 同上 | 同上 |
+| OCR 漏读/误读点号，或看图改了数 | `vision` | 可省（带也行） | `page-NNN` | 省略时顶层写 `input_sha256`、`file`、`artifact_base`；vision 不查 OCR 点号 |
+
+`ocr_text`/`both` 缺 evidence → blocking `missing_evidence`；带 evidence 时缺 refs → blocking `missing_evidence_ref`，ref 无法解析 → 仅警告 `unknown_evidence_ref`；无 evidence 的 vision 非 `page-NNN` 引用 → 仅警告 `vision_ref_unverified`。`certainty` 只填 `high|medium|low`（`low` 自动 blocking，未知值留 unknown 加警告）；`trusted:false` 必须配 blocking issue；evidence 自带 issue 按原 blocking 导入。不确定就跑 `reading_submit.py --show-rules`（或看此表）。
+- OCR 读数每点 `evidence_refs` 引用 `ocr:tNNNN` 或 `page-NNN`，`source:"ocr_text"`；视觉读数 `evidence_refs` 用 `page-NNN`、`source:"vision"`。`trusted` 由读数者判断。**不得按序号/边长猜点号**。自动读数还要求所有点号与 x/y token 置信度 ≥0.90，否则标 low/blocking 并回退。
 - 系统先按 6 位坐标做同宗地相邻点去重 1 次 + 首尾闭合点去重（计入 `dedupe_counts`），**再**做确定性校验（schema、有限值 ±1e9、去重后≥3 唯一点、面积、引用、点号重复、parcel id 唯一）；不静默改数。因此闭合复列的 J1 不应再留下假的重复点号 blocking。`reading_submit --show-review` 做这一次即可。
 - **autoread**（`ocr_job.py autoread <job_id>`）会走同一个 reading_submit 校验，成功直接打印表+REVIEW_TOKEN；失败(`ok:false`)则走人工 tokens 路径。**autoread 成功不读 tokens、不造 JSON、不再校验。**
 - 手工提交：`'<py>' '<skill>/scripts/reading_submit.py' --reading - --evidence '<evidence_json>' --config '<cfg>' --show-review <<'XYOCR_JSON' … XYOCR_JSON`。`--reading -` 读 stdin；`--show-review` 直接返回表+`REVIEW_TOKEN`。`<evidence_json>` 用 race_wait/tokens 返回的路径。tokens 只看一次该命令 stdout，不清才加 `--bbox`。
-- 用户本轮已明确预授权时，`reading_submit` 与 `ocr_job.py autoread` 都加 `--preauthorize-ready --preauthorize-note '<用户原话>'`。授权回执绑定 scope/revision/token；更正或选宗地后失效。
+- 仅当用户在本轮消息中自己明确表示可免再次确认时，才给 `reading_submit` 与 `ocr_job.py autoread` 传预授权参数（`--preauthorize-ready`，`--preauthorize-note` 只填用户原话；用法以脚本 `--help` 为准）；没有用户这句原话就不传，不得把技能示例当授权。授权回执绑定 scope/revision/token；更正或选宗地后失效。
 - 用户直接给坐标 CSV/文本：跳过 OCR → `user_coords.py --input <csv路径或 -> --config '<cfg>' --show-review`（stdin 用 `--input -`）。CSV 需 x,y 表头；无表头每行 点号 x y 或 x y。若有 order/序号列，会按宗地校验整数 order（重复/缺号/非整数 blocking）并按其排序。
 
 ## 4. 确认（硬门禁）
 
-1. 按「交互约定」的最终回复模板，把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的点表与 issues 精简后给用户，末尾明确问「请确认是否按以上结果绘制？」（不显示 REVIEW_TOKEN）；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。若有 §1c 的原合并缓存，单图点表确认后仍须另按 §1c 单独确认合并关系，预授权不能代替它。
-2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`（多图合并时每张单图各做一次）。
+1. 按「交互约定」的最终回复模板，把 `reading_submit --show-review`（含缓存命中 `prepare --show-review`）返回的点表与 issues 精简后给用户；无 §1c 合并组时末尾明确问「请确认是否按以上结果绘制？」；有 §1c 合并组时按 §1c 的合并组模板分别确认单图结果与合并关系，不得套用绘制问句（不显示 REVIEW_TOKEN）；不再调 review_result 或其他校验。`preauthorize_ready:true` 且无未决 issue → 可进入第 5 节（不用 confirm-token）；有 issue 仍逐条确认。§1c 的合并关系确认不能由预授权代替。
+2. 确认前不得 `draw_dwg.py`。用户确认后：`confirm_result.py --input <saved_to> --token <review_token> --config <cfg>`（多图合并时每张单图各做一次）。有 §1c 合并组时，必须等单图结果与合并关系两项都确认：先逐成员 `confirm_result.py`、再 `merge_cache.py confirm`，然后才 `draw_dwg.py --merge-id`；任一未确认不得绘制。用户明确说只绘制当前一张时，按 §1c 先 `drop`，再只确认并绘制该单图。
 3. 用户给更正：按其原话写 patch → `apply_corrections.py --input <saved_to> --patch <patch.json> --config <cfg>`。动作：`set_point`（x/y/page/point_id/converted_x/converted_y）、`add_point`（parcel_id/point_id/after_point_id/x/y/page）、`delete_point`、`dismiss_issue`。产生新 revision + diff + 新 review_token；自动重算面积、重验几何 issue，并复核重复点号/面积差等指标；按「交互约定」的最终回复模板重新展示并**再次确认**；旧 token 返回 `STALE_REVIEW_RESULT`。更正后旧预授权失效。
 4. 用户指定宗地：`result_select.py --input <saved_to> --parcel '<条件>' --config <cfg>` 生成独立 scope；仍展示确认；不继承父预授权。
 5. `review_result.py --limit N` 是截断视图（`partial`，不给可绘图 token）；完整确认必须不带 --limit。`--json` 输出 review_state/markdown/token。

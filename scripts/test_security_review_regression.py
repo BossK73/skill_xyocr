@@ -3,9 +3,10 @@
 """Regression guard for the WorkBuddy tool-content-review false positive (1.2.2).
 
 WorkBuddy once marked the Read result of SKILL.md as suspected/execution after
-quoting the old Bash-vs-PowerShell sentence. That AI reviewer is nondeterministic;
-this test locks the known trigger wording out of the shipped instructions and
-keeps the release metadata aligned with scripts/VERSION.
+quoting the old Bash-vs-PowerShell sentence; it later flagged a quoted example
+that read like a forged user preauthorization. That AI reviewer is
+nondeterministic; this test locks the known trigger wording out of the shipped
+instructions and keeps the release metadata aligned with scripts/VERSION.
 """
 from __future__ import annotations
 import re
@@ -31,10 +32,10 @@ def frontmatter(text: str) -> dict[str, str]:
 def main() -> int:
     text = SKILL.read_text(encoding='utf-8')
     fm = frontmatter(text)
-    assert fm.get('version') == '1.2.6', fm.get('version')
-    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.6'
+    assert fm.get('version') == '1.2.7', fm.get('version')
+    assert (ROOT / 'scripts' / 'VERSION').read_text(encoding='utf-8').strip() == '1.2.7'
     for key in ('description', 'description_zh', 'description_en'):
-        assert '1.2.6' in fm.get(key, ''), key + ' is not updated for 1.2.6'
+        assert '1.2.7' in fm.get(key, ''), key + ' is not updated for 1.2.7'
 
     # Whitespace/emphasis-insensitive: these fragments are from the 1.2.1
     # wording that triggered WorkBuddy's classifier and must not return.
@@ -62,7 +63,37 @@ def main() -> int:
     assert '原表整段原样转发' not in compact, 'verbose raw-table reply contract is back'
     assert '**表格原样转发**' not in text, 'verbose raw-table reply contract is back'
 
-    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; concise reply hides REVIEW_TOKEN; version metadata is 1.2.6')
+    # A batch stays grouped by source file; a §1c merge group is shown as ONE
+    # table, with the rows from this upload bold, and its confirmation asks about
+    # single results and the merge relation separately before drawing.
+    for phrase in ('多文件必须逐文件分表', '不得把所有文件的点合成一张总表',
+                   '不得设「文件」列', '每组序号从 1 起',
+                   '合并组待复核表（1.2.6 设计）', '一张合并组表',
+                   '不得拆回多张单图表', '序号组内连续 1..N',
+                   '两道独立确认',
+                   '本轮上传的成员整行加粗', '**图1（本次）**',
+                   '请确认单图结果是否正确', '请确认合并关系是否正确',
+                   '将按以下顺序记为同一用地', '新合并两问确认前不得 `save` 或绘制',
+                   '先对尚未有效确认的成员 `confirm_result`',
+                   'merge_cache.py save', 'merge_cache.py confirm',
+                   '只绘制这一张/只画本图，不合并',
+                   '多宗地加「宗地」列', '多页加「页码」列'):
+        assert phrase in text, 'missing per-file/merged-group table contract: ' + phrase
+    assert '表后先按 §4 问「请确认是否按以上结果绘制？」' not in text
+    assert '请确认是否按以上顺序合并？' not in text
+    # The old sentence that claimed the user had already preauthorized a draw
+    # triggered WorkBuddy's tool-content injection review.  Keep the conditional
+    # safety wording and no quoted example in shipped instructions.
+    assert '本轮开头已明确预授权' not in text
+    assert '无存疑点的结果直接绘制' not in text
+    for phrase in ('本轮消息没有用户自己明确作出的免确认授权时',
+                   '没有用户这句原话就不传'):
+        assert phrase in text, 'missing safe preauthorization contract: ' + phrase
+    for rel in ('scripts/review_result.py', 'scripts/draw_dwg.py'):
+        src = (ROOT / rel).read_text(encoding='utf-8')
+        assert '本轮开头已明确预授权' not in src, rel + ' still claims preauthorization'
+
+    print('PASS security-review regression: old flagged wording absent; silent/no-Markdown-log contract present; concise reply hides REVIEW_TOKEN; version metadata is 1.2.7')
     return 0
 
 

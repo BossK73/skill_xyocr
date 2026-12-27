@@ -255,6 +255,37 @@ def test_check_multi_merge_edges(base):
     assert merge_cache.check_inputs(base, [files['A'], files['B']])['matches'][0]['status'] == 'complete'
     print('PASS merge check edges: independent groups, new+missing, --merge-id, unavailable single cache')
 
+def test_pdf_isolated_from_image_merge(base):
+    """The 1.2.6 merge scope stays image-only: PDF caches are never members."""
+    p_a, path_a, doc_a = _submit(base, 'iso_a.png', 'ISOA')
+    p_b, path_b, doc_b = _submit(base, 'iso_b.png', 'ISOB')
+    p_pdf, path_pdf, doc_pdf = _submit(base, 'iso.pdf', 'ISOPDF', input_type='pdf')
+    sha_pdf = doc_pdf['input_sha256']
+    pdf_bytes = path_pdf.read_bytes()
+    pdf_idx = result_store.record_path(base, 'current', sha_pdf, {'kind': 'full'})
+    idx_bytes = pdf_idx.read_bytes()
+    try:
+        merge_cache.save_merge(base, [path_a, path_pdf])
+        raise AssertionError('PDF joined merge cache')
+    except ValueError as exc:
+        assert 'image inputs only' in str(exc), exc
+    mid = merge_cache.save_merge(base, [path_a, path_b])['merge_id']
+    alone = merge_cache.check_inputs(base, [str(p_pdf)])
+    assert alone['has_merge_history'] is False and alone['matches'] == [], alone
+    mixed = merge_cache.check_inputs(base, [str(p_a), str(p_b), str(p_pdf)])
+    group = mixed['matches'][0]
+    assert [m['input_sha256'] for m in group['order']] == [doc_a['input_sha256'], doc_b['input_sha256']]
+    assert group['new_inputs'] == [] and group['status'] == 'complete'
+    hit = ocr_job.cmd_lookup(_cfg(base), SimpleNamespace(file=str(p_pdf), page=None, force=False))
+    assert hit['cache_hit'] is True and hit['input_type'] == 'pdf' and 'merge_cache' not in hit, hit
+    assert pdf_idx.read_bytes() == idx_bytes
+    merge_cache.drop_merge(base, mid, reason='isolation check')
+    assert path_pdf.read_bytes() == pdf_bytes
+    assert pdf_idx.read_bytes() == idx_bytes
+    assert _marker(_rec(base, sha_pdf)) == {}
+    print('PASS PDF isolation: cannot join merge, no merged table hint, drop leaves PDF cache untouched')
+
+
 def test_validation_and_cli(base):
     file_a, path_a, doc_a = _submit(base, 'v_a.png', 'VA')
     file_b, path_b, doc_b = _submit(base, 'v_b.png', 'VB')
@@ -325,7 +356,9 @@ def test_public_contract_and_skill():
     text = (ROOT / 'docs' / 'SKILL.md').read_text(encoding='utf-8')
     for token in ('merge_cache.py', 'XYOCR_MERGE_CACHE', 'merge_id', 'sha256_order', 'missing_inputs',
                   'new_inputs', 'merge_cache', 'input_type', 'check', 'confirm', 'drop',
-                  '两道独立确认', '未获用户明确确认', '--merge-id', 'single_cache_unavailable'):
+                  '两道独立确认', '未获用户明确确认', '--merge-id', 'single_cache_unavailable',
+                  '合并组待复核表（1.2.6 设计）', '不得只展示本次上传的单图表',
+                  '只绘制这一张/只画本图，不合并'):
         assert token in text, 'SKILL missing merge-cache contract token: ' + token
     # Ensure the new rules still explicitly preserve the old safety/communication contracts.
     for token in ('不写任何 Markdown 日志', '不要输出思考过程', '不得显示 `REVIEW_TOKEN=` 行或 token 值',
@@ -347,6 +380,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
         base = Path(td) / 'edges'; base.mkdir()
         test_check_multi_merge_edges(base)
+    with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
+        base = Path(td) / 'pdf_isolation'; base.mkdir()
+        test_pdf_isolated_from_image_merge(base)
     with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
         base = Path(td) / 'cli'; base.mkdir()
         test_validation_and_cli(base)

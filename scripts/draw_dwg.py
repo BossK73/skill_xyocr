@@ -269,7 +269,7 @@ def main(argv=None):
                                           hint='重新运行 review_result.py --input <当前当前修订 JSON> 并再次向用户确认。'), ensure_ascii=False)
             if not preauthorized_ready:
                 if not supplied_token:
-                    return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。若用户本轮开头已明确预授权无存疑即画，reading_submit/ocr_job autoread 加 --preauthorize-ready。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
+                    return json.dumps(_result(False, error='USER_CONFIRMATION_REQUIRED: 先向用户展示识别结果并取得明确确认', needs_confirmation=True, hint='先向用户展示 review_result 的表格与 issues；用户明确确认后传当前 review_token。只有用户本轮消息中自己明确给出免确认授权时，才按 CLI 的预授权用法记录；不得推定授权。', review_token=expected_token, point_count=len(data.get('points') or []), parcel_count=len(data.get('parcels') or [])), ensure_ascii=False)
                 if supplied_token != expected_token:
                     return json.dumps(_result(False, error='确认令牌无效：结果已变化，请重新展示最新结果并取得用户确认', needs_confirmation=True, hint='重新展示最新识别结果，用户确认后使用新 review_token。', review_token=expected_token), ensure_ascii=False)
         swap_xy = bool(cfg.get('swapXY', True))

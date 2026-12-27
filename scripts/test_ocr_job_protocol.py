@@ -1187,7 +1187,64 @@ def test_vision_retry_enhance(td):
     assert not any(r['kind'] == 'upscale' for r in en), 'oversized full-page 3840px candidate must not be listed'
     assert all(max(r['width'], r['height']) <= ocr_job.VISION_MAX_SIDE for r in en), en
     assert all(Path(r['path']).is_file() for r in en)
-    print('PASS vision retry enhance: size-safe zoom tiles replace oversized 3840px candidates')
+    # A page whose BOTH sides exceed half the limit used to yield no usable zoom tile:
+    # fix it with an overview plus a two-dimensional size-safe tile grid.
+    huge = d / 'huge.png'; Image.new('RGB', (2600, 1800), 'white').save(huge)
+    hbase = ocr_job._vision_retry_images(d / 'vh', [{'page': 0, 'image': str(huge)}], enhance=False)
+    assert not any(r['kind'] in ('overview', 'zoom') for r in hbase), hbase
+    hen = ocr_job._vision_retry_images(d / 'vh', [{'page': 0, 'image': str(huge)}], enhance=True)
+    assert any(r['kind'] == 'overview' for r in hen), hen
+    zooms = [r for r in hen if r['kind'] == 'zoom']
+    assert zooms and all(r['scale'] > 1 for r in zooms), zooms
+    assert all(max(r['width'], r['height']) <= ocr_job.VISION_MAX_SIDE for r in hen), hen
+    assert all(Path(r['path']).is_file() for r in hen)
+    assert all(r.get('row') and r.get('col') for r in zooms)
+    assert len({(r['degrees'], r['row'], r['col']) for r in zooms}) == len(zooms)
+    for deg in (0, 90, 180, 270):
+        zz = [r for r in zooms if r['degrees'] == deg]
+        assert zz, deg
+        logical = sum((r['width'] / float(r['scale'])) * (r['height'] / float(r['scale'])) for r in zz)
+        assert abs(logical - 2600 * 1800) <= 2600 * 1800 * 0.02, (deg, logical)
+    # When the cap cannot be met even at the 1.05 floor, keep overview only (never partial).
+    old_cap0 = ocr_job.VISION_ZOOM_MAX_TILES
+    try:
+        ocr_job.VISION_ZOOM_MAX_TILES = 1
+        ovonly = ocr_job._vision_retry_images(d / 'vo', [{'page': 0, 'image': str(huge)}], enhance=True)
+    finally:
+        ocr_job.VISION_ZOOM_MAX_TILES = old_cap0
+    assert any(r['kind'] == 'overview' for r in ovonly), ovonly
+    assert not any(r['kind'] == 'zoom' for r in ovonly), ovonly
+    # Regression: the tile-cap loop used to land at tscale~1.044 (<1.05) and then skip
+    # every zoom tile.  The floor must still yield a usable zoom.
+    square = d / 'square.png'; Image.new('RGB', (3301, 3301), 'white').save(square)
+    sq = ocr_job._vision_retry_images(d / 'vq', [{'page': 0, 'image': str(square)}], enhance=True)
+    sqz = [r for r in sq if r['kind'] == 'zoom']
+    assert sqz, 'large square page must not lose all zoom tiles to the scale floor'
+    assert any(r['scale'] >= 1.05 for r in sqz), sqz[:3]
+    # Rounding at the 1.05 floor can shrink the effective scale to ~1.0499 for a
+    # 1905px tile; it must still be kept (4/4 tiles, not 1/4).
+    tricky = d / 'tricky.png'; Image.new('RGB', (3809, 3809), 'white').save(tricky)
+    old_cap = ocr_job.VISION_ZOOM_MAX_TILES
+    try:
+        ocr_job.VISION_ZOOM_MAX_TILES = 8  # force the 1.05-floor rounding path
+        tt = ocr_job._vision_retry_images(d / 'vt', [{'page': 0, 'image': str(tricky)}], enhance=True)
+    finally:
+        ocr_job.VISION_ZOOM_MAX_TILES = old_cap
+    tz = [r for r in tt if r['kind'] == 'zoom']
+    assert len([r for r in tz if r['degrees'] == 0]) == 4, [r for r in tz if r['degrees'] == 0]
+    for deg in (0, 90, 180, 270):
+        zz = [r for r in tz if r['degrees'] == deg]
+        logical = sum((r['width'] / float(r['scale'])) * (r['height'] / float(r['scale'])) for r in zz)
+        assert abs(logical - 3809 * 3809) <= 3809 * 3809 * 0.02, (deg, logical)
+    assert all(max(r['width'], r['height']) <= ocr_job.VISION_MAX_SIDE for r in tt), tt
+    # RGBA pages must also get JPEG candidates (flatten alpha onto white first).
+    rgba = d / 'rgba.png'; Image.new('RGBA', (2600, 1800), (0, 0, 0, 0)).save(rgba)
+    ra = ocr_job._vision_retry_images(d / 'va', [{'page': 0, 'image': str(rgba)}], enhance=True)
+    assert any(r['kind'] == 'overview' for r in ra) and any(r['kind'] == 'zoom' for r in ra), ra
+    ov = next(r for r in ra if r['kind'] == 'overview' and r['degrees'] == 0)
+    with Image.open(ov['path']) as opened:
+        assert opened.mode == 'RGB' and opened.getpixel((0, 0))[0] >= 250, opened.mode
+    print('PASS vision retry enhance: size-safe zoom grid + overview for both-axis oversized pages')
 
 
 

@@ -776,6 +776,42 @@ def test_minimal_xy_vision_and_certainty_boundaries():
     print('PASS minimal XY-only vision + certainty boundaries (low/medium/missing/unknown) + 2-point draft token')
 
 
+def test_reading_submit_rules_and_skill_decision_table():
+    """--show-rules is the self-service rule reference; SKILL §3 carries the same decision table."""
+    cp = subprocess.run([sys.executable, str(HERE / "reading_submit.py"), "--show-rules"],
+                        text=True, encoding="utf-8", capture_output=True, cwd=str(ROOT))
+    assert cp.returncode == 0, (cp.stdout, cp.stderr)
+    rules = cp.stdout
+    for needle in ("ocr_text", "both", "vision", "point_id_unverified",
+                   "missing_evidence_ref", "certainty_unrecognized",
+                   "input_sha256", "page-NNN", "--show-rules"):
+        assert needle in rules, needle
+    assert "不要 Read/Grep reading_submit.py 源码" in rules
+    # --show-rules needs no reading/config; normal submit still requires --reading.
+    bad = subprocess.run([sys.executable, str(HERE / "reading_submit.py")],
+                         capture_output=True, cwd=str(ROOT))
+    assert bad.returncode != 0
+    text = (ROOT / "docs" / "SKILL.md").read_text(encoding="utf-8")
+    for needle in ("读数提交（先看此表", "ocr_text", "both", "vision",
+                   "point_id_unverified", "missing_evidence_ref",
+                   "vision_ref_unverified", "--show-rules"):
+        assert needle in text, needle
+    # The table says source=vision + --evidence is allowed and skips OCR point-id checks.
+    ev = _evidence()
+    r = _reading(); r["source"] = "both"
+    r["parcels"][0]["points"][1]["point_id"] = "NOT_IN_OCR"
+    d = build_result(r, ev)
+    assert any(i["kind"] == "point_id_unverified" and i["blocking"] for i in d["issues"])
+    r2 = _reading(); r2["source"] = "vision"
+    r2["parcels"][0]["points"][1]["point_id"] = "NOT_IN_OCR"
+    d2 = build_result(r2, ev)
+    assert not any(i["kind"] == "point_id_unverified" for i in d2["issues"])
+    r3 = _reading(); r3["source"] = "vision"
+    r3["parcels"][0]["points"][0]["evidence_refs"] = ["t0001"]
+    d3 = build_result(r3, ev)
+    assert any(i["kind"] == "unknown_evidence_ref" and not i["blocking"] for i in d3["issues"]), d3["issues"]
+    print("PASS reading_submit --show-rules + SKILL decision table")
+
 
 def main():
     (ROOT / "logs").mkdir(exist_ok=True)
@@ -803,6 +839,7 @@ def main():
     test_review_result_limit_is_partial_without_token()
     test_result_select_never_overwrites_csv()
     test_minimal_xy_vision_and_certainty_boundaries()
+    test_reading_submit_rules_and_skill_decision_table()
     print("PASS all reading workflow tests")
     return 0
 

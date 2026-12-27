@@ -48,7 +48,7 @@ def build_markdown(doc, limit=0, show_diff=False):
         lines.append("- 此结果来自用户确认的修订 r%s（confirmed_at=%s）" % (c.get("revision"), c.get("confirmed_at")))
     if doc.get("preauthorize_ready"):
         pa = doc.get("preauthorization") if isinstance(doc.get("preauthorization"), dict) else {}
-        lines.append("- 用户已明确预授权（preauthorize_ready=true，granted_at=%s，note=%s）：无未决 issue 的 ready 结果可直接绘制。" % (pa.get("granted_at") or "", pa.get("note") or ""))
+        lines.append("- 预授权记录（preauthorize_ready=true，granted_at=%s，note=%s）：无未决 issue 的 ready 结果可免再确认。" % (pa.get("granted_at") or "", pa.get("note") or ""))
     if doc.get("meta", {}).get("ocr_pipeline"):
         lines.append("- OCR 路径: %s（%s DPI）" % (doc["meta"].get("ocr_pipeline"), doc["meta"].get("ocr_dpi")))
     for p in parcels:
@@ -75,15 +75,15 @@ def build_markdown(doc, limit=0, show_diff=False):
         for it in issues:
             msg = str(it.get("message") or "").replace("|", "\\|").replace("\n", " ")
             lines.append("| %s | %s | %s | %s | %s |" % (it.get("id") or "", "blocking" if it.get("blocking") else "warning", "" if it.get("page") is None else (it.get("page") + 1), it.get("status") or "open", msg))
-        lines += ["", "请按 issue_id 向用户逐项说明（页码按 1 起算）。用户确认是误报并按当前结果绘制时，直接使用当前 review_token，无需写 patch 或 dismiss_issue；用户给出更正值时，才用 apply_corrections.py --patch 写入更正并重新展示。"]
+        lines += ["", "请按 issue_id 向用户逐项说明（页码按 1 起算）。用户确认是误报并接受这些 issue 时，直接使用当前 review_token，无需写 patch 或 dismiss_issue；用户给出更正值时，才用 apply_corrections.py --patch 写入更正并重新展示；合并组仍须按 SKILL.md §1c 确认合并关系。"]
     if not opened and doc.get("preauthorize_ready"):
-        lines += ["", "**门禁**：用户本轮开头已明确预授权，当前无未决 issue → 可直接 draw_dwg（无需再确认，可不传 --confirm-token）。"]
+        lines += ["", "**门禁**：当前单图已有免确认授权且无未决 issue → 该单图结果可免再确认；若属于合并组，仍须按 SKILL.md §1c 确认合并关系后才能 `draw_dwg.py --merge-id`。"]
     elif not opened:
-        lines += ["", "**门禁**：以上识别结果仍须先展示给用户并明确询问是否按此结果绘制；用户确认后传 review_token 给 draw_dwg.py --confirm-token。"]
+        lines += ["", "**门禁**：以上识别结果须按 SKILL.md 当前场景的最终回复规则向用户确认；用户确认后传 review_token 给 draw_dwg.py --confirm-token。"]
     elif blocking:
-        lines += ["", "**门禁**：有未决 blocking issue（blocking_open_count=%d）。请把上面 issues 与表格给用户核对；用户确认是误报并同意按当前结果绘制后，直接传当前 review_token 给 draw_dwg.py --confirm-token（无需 patch）；需更正则用 apply_corrections.py 后重新展示。用户确认即已接受列出的未决 issue。" % len(blocking)]
+        lines += ["", "**门禁**：有未决 blocking issue（blocking_open_count=%d）。请把上面 issues 与表格给用户核对；用户确认是误报并接受这些 issue 后，传当前 review_token 给 draw_dwg.py --confirm-token（无需 patch）；需更正则用 apply_corrections.py 后重新展示；若属于合并组，按 SKILL.md §1c 处理合并关系与绘制。用户确认即已接受列出的未决 issue。" % len(blocking)]
     else:
-        lines += ["", "**门禁**：有未决 warning。请把上面 issues 给用户核对；用户确认后传当前 review_token 给 draw_dwg.py --confirm-token。确认误报无需逐项 dismiss 或写 patch。"]
+        lines += ["", "**门禁**：有未决 warning。请把上面 issues 给用户核对；用户确认后传当前 review_token 给 draw_dwg.py --confirm-token；若属于合并组，按 SKILL.md §1c 处理合并关系与绘制。确认误报无需逐项 dismiss 或写 patch。"]
     return "\n".join(lines)
 
 

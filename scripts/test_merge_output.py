@@ -245,6 +245,25 @@ def _submit_parcels(base, name, label, parcel_defs):
     return path, Path(dest), doc
 
 
+def test_confirm_before_new_merge_save(base):
+    """The staged flow confirms single members first, then saves a new relation."""
+    out = base / 'objects'; out.mkdir()
+    a_src, a_path, a_doc = _submit(out, 'flow_a.png', 'FLOWA',
+                                   [('A1', 0, 0), ('A2', 0, 10), ('A3', 10, 10)])
+    b_src, b_path, b_doc = _submit(out, 'flow_b.png', 'FLOWB',
+                                   [('B1', 10, 10), ('B2', 10, 0), ('B3', 0, 0)])
+    merges_dir = out / 'merges'
+    assert not merges_dir.exists() or not any(merges_dir.glob('*.json'))
+    _confirm(out, a_path, a_doc); _confirm(out, b_path, b_doc)
+    mid = merge_cache.save_merge(out, [a_path, b_path])['merge_id']
+    rec = merge_cache.load_merge(out, mid)
+    assert rec['confirmation_count'] == 1, rec
+    view = merge_output.build_merged_document(out, mid, require_confirmed=True)
+    assert [m['cache_tier'] for m in view['derived_from_merge']['members']] == ['confirmed', 'confirmed']
+    assert [p['point_id'] for p in view['points']] == ['A1', 'A2', 'A3', 'B2']
+    print('PASS new-merge order: confirm_result -> save -> merged draw gate')
+
+
 def test_merged_blocked_and_multi_parcel(base):
     out = base / 'objects'; out.mkdir()
     a_src, a_path, a_doc = _submit(out, 'dup_a.png', 'DUPA',
@@ -289,6 +308,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
         base = Path(td) / 'draw'; base.mkdir()
         test_merged_draw(base)
+    with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
+        base = Path(td) / 'newflow'; base.mkdir()
+        test_confirm_before_new_merge_save(base)
     with tempfile.TemporaryDirectory(dir=str(ROOT / 'logs')) as td:
         base = Path(td) / 'blocked'; base.mkdir()
         test_merged_blocked_and_multi_parcel(base)

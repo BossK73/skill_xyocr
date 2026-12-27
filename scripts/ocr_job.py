@@ -31,6 +31,7 @@ OCR_STALL_MS = 20000
 OCR_START_GRACE_MS = 30000
 OCR_HEARTBEAT_MS = 2000
 VISION_MAX_SIDE = 2000
+VISION_ZOOM_MAX_TILES = 16  # per rotation in enhance mode; cap zoom work for huge pages
 
 
 def _jobs_root(cfg):
@@ -947,7 +948,7 @@ VISION_PROMPT = """你是 xyocr 视觉读数子代理（name={agent_name}）。
    然后只回复 VISION_UNAVAILABLE；不要写 reading。
 1b) 下面候选**都是可选的，不是每个都要跑一遍**。先看原图；只有原图看不清（旋转、字太小、透视等）时，再挑有帮助的 rotation / upscale / zoom 候选来看（主对话已用 PIL 生成，不用你运行任何程序）：
 {retry_lines}
-   按需挑 1–2 张即可，**不要逐张试完所有方向和候选**，也没有必须看某一类的硬性要求。能从某张读清楚就按它读数写 trusted=true（evidence_refs 仍用 page-NNN）；仍不可信就写 trusted=false + blocking issues 报告主代理。若 ViewImage 报 Image too large，**不要重复同一路径**。若只是原图裁切/缺行，在 issue 写 missing_rows，不必反复放大。
+   按需挑 1–2 张即可，**不要逐张试完所有方向和候选**，也没有必须看某一类的硬性要求。能从某张读清楚就按它读数写 trusted=true（evidence_refs 仍用 page-NNN）；仍不可信就写 trusted=false + blocking issues 报告主代理。若原图被 ViewImage 报 Image too large，**不要重复同一路径**：先看 overview（整页缩小图），再按需挑 zoom 放大块（r1c1 起为网格行列号）看清数字；小图可用 upscale。若只是原图裁切/缺行，在 issue 写 missing_rows，不必反复放大。
 2) 能看清才读数：写 {reading_path}（合法 JSON，UTF-8）。结构：
    {{"schema":"xyocr.reading.v2","input_sha256":"{sha}","source":"vision",
      "file":"{file}","artifact_base":"{artifact_base}","trusted":true,
@@ -979,11 +980,11 @@ def _wait_pages(job_dir, timeout_ms):
 def _vision_retry_images(vdir, pages, enhance=False):
     """Pre-generate rotation and size-safe LANCZOS zoom candidates for ViewImage.
 
-    Full-page 2x on a 1920px page makes a 3840px image; WorkBuddy rejects that
-    with "Image too large" and the subagent burns reasoning on dead candidates.
-    So only candidates with max side <= VISION_MAX_SIDE are listed.  For large
-    pages, enhance=True makes 2x zoom *tiles* (split along the long edge):
-    they give the same magnified reading without an unusable giant image.
+    Viewable candidates are limited to max side <= VISION_MAX_SIDE: ViewImage
+    rejects larger pages after compression.  For oversized pages,
+    enhance=True adds a downscaled overview plus a 2-D grid of upscaled zoom
+    tiles (both sides are split, not just the long edge).  Skipped in the
+    light prepare pass.
     """
     from PIL import Image
     import math
@@ -992,7 +993,17 @@ def _vision_retry_images(vdir, pages, enhance=False):
     out = []
     seen = set()
 
-    def add(page, degrees, scale, path, width, height, kind):
+    def jpeg_ready(img):
+        # JPEG cannot store alpha; flatten transparent pixels onto white.
+        if img.mode in ('RGB', 'L'):
+            return img
+        rgba = img.convert('RGBA')
+        bg = Image.new('RGB', rgba.size, (255, 255, 255))
+        bg.paste(rgba, mask=rgba.getchannel('A'))
+        rgba.close()
+        return bg
+
+    def add(page, degrees, scale, path, width, height, kind, row=None, col=None):
         key = str(path)
         if key in seen:
             return
@@ -1003,8 +1014,11 @@ def _vision_retry_images(vdir, pages, enhance=False):
                 s = int(round(s))
         except Exception:
             s = 1
-        out.append({'page': int(page), 'degrees': int(degrees), 'scale': s,
-                    'path': key, 'width': int(width), 'height': int(height), 'kind': kind})
+        item = {'page': int(page), 'degrees': int(degrees), 'scale': s,
+                'path': key, 'width': int(width), 'height': int(height), 'kind': kind}
+        if row is not None and col is not None:
+            item['row'] = int(row); item['col'] = int(col)
+        out.append(item)
 
     for pg in pages:
         src = Path(str(pg.get('image') or ''))
@@ -1026,17 +1040,32 @@ def _vision_retry_images(vdir, pages, enhance=False):
                     rim.close()
                 else:
                     w, h = Image.open(dest).size
-                add(pg.get('page') or 0, deg, 1, dest, w, h, 'rotation')
+                if max(w, h) <= VISION_MAX_SIDE:
+                    add(pg.get('page') or 0, deg, 1, dest, w, h, 'rotation')
             except Exception:
                 continue
         # Upscales only if viewable; otherwise (when vision is actually needed)
-        # add LANCZOS-zoomed strips of the rotated page.
+        # add a size-safe overview and LANCZOS-zoomed tiles of the rotated page.
         for deg in (0, 90, 180, 270):
             rim = im if deg == 0 else im.rotate(deg, expand=True)
             try:
                 rw, rh = rim.size
+                suffix = ('-r%03d' % deg) if deg else ''
+                if enhance and max(rw, rh) > VISION_MAX_SIDE:
+                    # ViewImage rejects the full page; keep a viewable overview.
+                    os_scale = float(VISION_MAX_SIDE) / float(max(rw, rh))
+                    ow = max(1, int(round(rw * os_scale)))
+                    oh = max(1, int(round(rh * os_scale)))
+                    dest = rdir / ('page-%03d%s-overview.jpg' % (pnum, suffix))
+                    if not dest.is_file():
+                        o = rim.resize((ow, oh), Image.LANCZOS)
+                        jpg = jpeg_ready(o)
+                        jpg.save(dest, format='JPEG', quality=92, subsampling=0)
+                        if jpg is not o: jpg.close()
+                        o.close()
+                    add(pg.get('page') or 0, deg, round(os_scale, 3), dest, ow, oh, 'overview')
                 if max(rw, rh) * 2 <= VISION_MAX_SIDE:
-                    dest = rdir / ('page-%03d%s-up2.png' % (pnum, ('-r%03d' % deg) if deg else ''))
+                    dest = rdir / ('page-%03d%s-up2.png' % (pnum, suffix))
                     if not dest.is_file():
                         rim2 = rim.resize((rw * 2, rh * 2), Image.LANCZOS)
                         rim2.save(dest, format='PNG')
@@ -1044,28 +1073,44 @@ def _vision_retry_images(vdir, pages, enhance=False):
                     w, h = Image.open(dest).size
                     add(pg.get('page') or 0, deg, 2, dest, w, h, 'upscale')
                 elif enhance:
-                    n = max(2, int(math.ceil(max(rw, rh) * 2.0 / VISION_MAX_SIDE)))
-                    for i in range(n):
-                        if rw >= rh:
-                            x0 = int(round(i * rw / n)); x1 = int(round((i + 1) * rw / n))
-                            box = (x0, 0, x1, rh)
-                        else:
-                            y0 = int(round(i * rh / n)); y1 = int(round((i + 1) * rh / n))
-                            box = (0, y0, rw, y1)
-                        tile = rim.crop(box)
-                        tw, th = tile.size
-                        scale = min(2.0, VISION_MAX_SIDE / float(max(tw, th)))
-                        if scale < 1.05:
-                            tile.close(); continue
-                        nw = max(1, int(round(tw * scale))); nh = max(1, int(round(th * scale)))
-                        dest = rdir / ('page-%03d%s-z%02d.png' % (
-                            pnum, ('-r%03d' % deg) if deg else '', i + 1))
-                        try:
-                            if not dest.is_file():
-                                tile.resize((nw, nh), Image.LANCZOS).save(dest, format='PNG')
-                            add(pg.get('page') or 0, deg, scale, dest, nw, nh, 'zoom')
-                        finally:
-                            tile.close()
+                    # Split both axes so every tile stays viewable after zoom.
+                    tscale = 2.0
+                    while True:
+                        cols = max(1, int(math.ceil(rw * tscale / float(VISION_MAX_SIDE))))
+                        rows = max(1, int(math.ceil(rh * tscale / float(VISION_MAX_SIDE))))
+                        if cols * rows <= VISION_ZOOM_MAX_TILES:
+                            break
+                        if tscale <= 1.05:
+                            cols = rows = 0
+                            break
+                        tscale = max(1.05, tscale * 0.85)
+                    if cols and rows:
+                        for ri in range(rows):
+                            y0 = int(round(ri * rh / float(rows)))
+                            y1 = int(round((ri + 1) * rh / float(rows)))
+                            for ci in range(cols):
+                                x0 = int(round(ci * rw / float(cols)))
+                                x1 = int(round((ci + 1) * rw / float(cols)))
+                                tile = rim.crop((x0, y0, x1, y1))
+                                try:
+                                    tw, th = tile.size
+                                    scale = min(tscale, VISION_MAX_SIDE / float(max(tw, th)))
+                                    if scale < 1.0:
+                                        continue
+                                    nw = max(1, int(round(tw * scale)))
+                                    nh = max(1, int(round(th * scale)))
+                                    idx = ri * cols + ci + 1
+                                    dest = rdir / ('page-%03d%s-z%02d.jpg' % (pnum, suffix, idx))
+                                    if not dest.is_file():
+                                        z = tile.resize((nw, nh), Image.LANCZOS)
+                                        jpg = jpeg_ready(z)
+                                        jpg.save(dest, format='JPEG', quality=92, subsampling=0)
+                                        if jpg is not z: jpg.close()
+                                        z.close()
+                                    add(pg.get('page') or 0, deg, round(scale, 2), dest, nw, nh, 'zoom',
+                                        row=ri + 1, col=ci + 1)
+                                finally:
+                                    tile.close()
             except Exception:
                 pass
             finally:
@@ -1073,7 +1118,6 @@ def _vision_retry_images(vdir, pages, enhance=False):
                     rim.close()
         im.close()
     return out
-
 
 def _vision_request_payload(cfg, job_dir, st, enhance=False):
     """Write vision/request.json from a state that already has page images."""
@@ -1099,9 +1143,12 @@ def _vision_request_payload(cfg, job_dir, st, enhance=False):
     except Exception:
         pass
     retry_images = _vision_retry_images(vdir, retry_pages, enhance=bool(enhance))
-    retry_lines = "\n".join("- page %s: %s %s°, scale x%s -> %s (%sx%s)" %
-                             (r.get("page"), r.get("kind"), r.get("degrees"), r.get("scale"),
-                              r.get("path"), r.get("width"), r.get("height")) for r in retry_images)
+    def _retry_line(r):
+        loc = (" r%dc%d" % (r.get("row"), r.get("col"))) if r.get("kind") == "zoom" else ""
+        return "- page %s: %s%s %s°, scale x%s -> %s (%sx%s)" % (
+            r.get("page"), r.get("kind"), loc, r.get("degrees"), r.get("scale"),
+            r.get("path"), r.get("width"), r.get("height"))
+    retry_lines = "\n".join(_retry_line(r) for r in retry_images)
     fmt = {"agent_name": agent_name, "request_path": str(rp), "reading_path": reading_path,
            "unavailable_path": unavailable_path, "stop_path": stop_path,
            "instructions_path": instructions_path,

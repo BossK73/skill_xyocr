@@ -40,6 +40,22 @@ def require_input_sha(value):
     return sha
 
 
+def reading_rules_text():
+    """Short self-service rule reference; avoids reading this file's source."""
+    return "\n".join([
+        "xyocr reading.v2 提交规则（与 SKILL.md §3 同一口径）",
+        "1. 引用：evidence_refs 写 evidence 的完整 token id（如 ocr:t0001）或 page id（如 page-001）；不要缩写 t0001（解析不到）。",
+        "2. source=ocr_text 或 both：--evidence 必传；每点至少一个 evidence_refs；point_id（NFKC/去空白/大写后）须在 OCR token 文本的独立片段中出现。",
+        "   缺 evidence -> blocking missing_evidence；缺 refs -> blocking missing_evidence_ref；点号查无 -> blocking point_id_unverified；无法解析的 ref -> 仅 warning unknown_evidence_ref。",
+        "3. source=vision：evidence_refs 用 page-NNN。--evidence 可省或仍传（vision 不触发 point_id_unverified；但带 --evidence 时所有 source 的每点都须有 evidence_refs，缺为 blocking missing_evidence_ref）。",
+        "   省略 --evidence 时，reading 顶层要写 64 位小写十六进制 input_sha256，并建议写 file、artifact_base。无 evidence 时非 page-NNN 的 ref -> 仅 warning vision_ref_unverified。",
+        "4. certainty 只接受 high|medium|low；low -> blocking low_certainty_point；其他非空值 -> certainty=unknown 且仅 warning certainty_unrecognized。",
+        "5. trusted=false 且没有任何 blocking issue -> 自动补 blocking reading_marked_untrusted。",
+        "6. evidence 自带 issues 按原 blocking 布尔值导入（不强制改成 blocking）。",
+        "遇到 OCR 漏读/误读点号而看图改正时用 source=vision，不要用 both；不确定按本说明（reading_submit.py --show-rules）和 SKILL §3，不要 Read/Grep reading_submit.py 源码。",
+    ])
+
+
 def _num(v):
     try:
         f = float(v)
@@ -406,7 +422,8 @@ def emit(obj, code=0):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Submit a xyocr.reading.v2 model/user reading and validate it against OCR evidence.")
-    ap.add_argument("--reading", required=True, help="reading JSON path (schema xyocr.reading.v2); use - to read JSON from stdin")
+    ap.add_argument("--reading", default=None, help="reading JSON path (schema xyocr.reading.v2); use - to read JSON from stdin")
+    ap.add_argument("--show-rules", action="store_true", help="print the reading_submit validation reference and exit (no config/reading needed)")
     ap.add_argument("--evidence", default=None, help="evidence.json from ocr_job (required unless source=user)")
     ap.add_argument("--config", default=None, help="xyocr config.json")
     ap.add_argument("--out", default=None, help="optional explicit result JSON path")
@@ -415,6 +432,13 @@ def main(argv=None):
     ap.add_argument("--preauthorize-ready", action="store_true", help="only when the user explicitly preauthorized at the start: allow draw_dwg on ready (no open issue) results without another confirmation")
     ap.add_argument("--preauthorize-note", default="", help="short quote/summary of the user's explicit preauthorization (recorded for audit)")
     args = ap.parse_args(argv)
+    if args.show_rules:
+        try: sys.stdout.reconfigure(encoding="utf-8")
+        except Exception: pass
+        print(reading_rules_text())
+        return 0
+    if not args.reading:
+        ap.error("--reading is required unless --show-rules is used")
     try:
         from service_ctl import load_config, default_config_path
         if args.reading == "-":
